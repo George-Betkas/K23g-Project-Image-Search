@@ -44,3 +44,23 @@ Sequence GetSplitSequence(int Pos)
 {
     return MySplitData.GetSequence(Pos);
 }
+
+void PrintSequences(string name)
+{
+    int count=0;
+
+    for (int i=0; i<MySplitData.GetSize(); i++)
+    {
+        Sequence seq = MySplitData.GetSequence(i);
+
+        if(seq.GetSubset() == name)
+        {
+            
+            count++;
+        }
+
+    }
+
+    cout<< name << ": " << count << endl;
+}
+

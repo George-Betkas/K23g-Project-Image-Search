@@ -4,6 +4,7 @@
 #include <filesystem>
 #include "ReadSplitData.h"
 #include "StoreSplitData.h"
+#include "ReadHPatchesData.h"
 
 #define ERROR -1
 
@@ -49,15 +50,13 @@ int main(int argc, char* argv[])
     }
 
 
-    SplitStore store;
-    store.Insert("i1", "1t");
-    store.Insert("i2", "t2");
+    GetHPImages(hpFile);
+    //Test the sequences
+    // cout<<"Seqs: "<<GetSplitSize()<<endl;
+    // PrintSequences("train");
+    // PrintSequences("validation");
+    // PrintSequences("test");
 
-    cout<<store.GetSize()<<endl;
-    cout<<store.GetSequence(0).GetName();
-    cout<<store.GetSequence(0).GetSubset();
-    
-    cout<<"Seqs: "<<GetSplitSize()<<endl;
 
     return 0;
 }

@@ -11,4 +11,7 @@
     int GetSplitSize(void);
     Sequence GetSplitSequence(int Pos);
 
+    void PrintSequences(string name);
+    
+
 #endif

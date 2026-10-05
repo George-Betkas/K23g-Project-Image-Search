@@ -1,5 +1,6 @@
 data/hpatches/
 data/mirflickr/
+image-search-project/
 
 *.o
 search
