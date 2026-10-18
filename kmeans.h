@@ -19,7 +19,7 @@
 
     double distance(const Desc& a, const Desc& b);
 
-    vector<Desc> initiliazeKMeans(const vector<Desc>& Descs, int K, int seed);
+    vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed);
 
 
     
