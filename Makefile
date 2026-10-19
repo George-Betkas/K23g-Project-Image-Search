@@ -6,7 +6,7 @@ CXXFLAGS = -std=c++17 -Wall -g $(shell pkg-config --cflags opencv4)
 LIBS = $(shell pkg-config --libs opencv4)
 
 #Source Files
-SRCS = main.cpp ReadSplitData.cpp StoreSplitData.cpp ReadHPatchesData.cpp kmeans.cpp
+SRCS = main.cpp ReadSplitData.cpp StoreSplitData.cpp ReadHPatchesData.cpp kmeans.cpp ImageVector.cpp
 
 #Object Files
 OBJS = $(SRCS:.cpp=.o)

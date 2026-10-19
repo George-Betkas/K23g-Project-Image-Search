@@ -63,7 +63,7 @@ int main(int argc, char* argv[])
     }
 
 
-    vector<Desc> trainDesc = GetHPImages(hpFile, S, seed);
+    vector<Desc> trainDesc = GetHPatchesTrainingDescriptors(hpFile, S, seed);
     cout<<"Train descriptors:" << trainDesc.size() << endl;
 
 
@@ -78,7 +78,7 @@ int main(int argc, char* argv[])
     {
         Sequence seq = GetSplitSequence(i);
 
-        for(int n=1; n<=6; i++)
+        for(int n=1; n<=6; n++)
         {
             string imgPath = hpFile + "/"+seq.GetName()+"/"+to_string(n) + ".ppm";
 

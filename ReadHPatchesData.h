@@ -7,6 +7,9 @@
     using namespace std;
 
 
-    vector<Desc> GetHPImages(string path, int S, int seed);
+    vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed);
+
+    vector<Desc> GetImageDescriptors(string imgPath);
+
 
 #endif

@@ -4,7 +4,7 @@
 #include "StoreSplitData.h"
 #include "kmeans.h"
 #include <opencv2/opencv.hpp>
-
+#include <filesystem>
 
 #include <random>
 #include <numeric>
@@ -12,16 +12,16 @@
 
 using namespace std;
 using namespace cv;
+namespace fs = filesystem;
 
-static vector<Desc> points;
 
-
-vector<Desc> GetHPImages(string path, int S, int seed)
+vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed)
 {
+    vector<Desc> points;
+    if(S<=0) return points;
+
     mt19937 gen(seed);
 
-    Ptr<SIFT> sift = SIFT::create();
-    
     for(int i=0; i<GetSplitSize(); i++)
     {
         Sequence seq = GetSplitSequence(i);
@@ -30,57 +30,45 @@ vector<Desc> GetHPImages(string path, int S, int seed)
         {
             continue;
         }
+        fs::path seqPath = fs::path(root) / seq.GetName();
 
 
-        for(int j=1; j<=6; j++)
+        if(!fs::exists(seqPath) || !fs::is_directory(seqPath))
         {
-            if(seq.GetSubset() == "train")
+            cerr << "Could not open directory: "<< seqPath << endl;
+            continue;
+        }
+
+        vector<fs::path> imgPaths;
+
+        for(const auto& entry : fs::directory_iterator(seqPath))
+        {
+            if(entry.is_regular_file() && entry.path().extension() == ".ppm")
             {
-                string imgPath = path + "/" + seq.GetName() + "/" + to_string(j) + ".ppm";
-                
-                Mat img = imread(imgPath, IMREAD_GRAYSCALE);
-
-                if(img.empty())
-                {
-                    cout << "Could not Open:" << imgPath << endl;
-                    continue; //Αν δεν ανοιξει
-                }
-
-                vector<KeyPoint> keyPoints;
-                Mat descriptors;
-
-                sift->detectAndCompute(img, noArray(), keyPoints, descriptors);
-
-                cout << imgPath << "->" << descriptors.rows << " descs" << endl;
-
-                //poia descriptors kratame
-                int finalDescriptors = S;
-
-                if(descriptors.rows < S){
-                    finalDescriptors = descriptors.rows; 
-                }
-
-                for(int r=0; r<finalDescriptors; r++)
-                {
-                    Desc p;
-
-                    for(int c=0; c< descriptors.cols; c++)
-                    {
-                        p.values.push_back(descriptors.at<float>(r,c));
-                    }
-
-                    points.push_back(p);
-                }
-
-
-            
-
+                imgPaths.push_back(entry.path());
             }
-            else continue;
+        }
+
+        sort(imgPaths.begin(), imgPaths.end());
+
+        for(const fs::path& imgPath : imgPaths)
+        {
+
+            vector<Desc> imgDescs = GetImageDescriptors(imgPath.string());
+
+            //Shuffles the indices to get up to S random descriptors per image.
+            vector<int> indices(imgDescs.size());
+            iota(indices.begin(), indices.end(), 0);
+            shuffle(indices.begin(), indices.end(), gen);
+
+            int count = min(S, static_cast<int>(indices.size()));
+
+            for(int j=0; j<count; j++)
+            {
+                points.push_back(imgDescs[indices[j]]);
+            }
         }
     }
-
-    
     return points;
 }
 
