@@ -10,6 +10,10 @@
 struct SearchResult {
     std::string image_id;
     double distance;
+    // helpful function to sort the results based on distance
+    bool operator<(const SearchResult& other) const {
+        return distance < other.distance;
+    }
 };
 
 // Class representing an image with its ID and vector representation
