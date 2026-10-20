@@ -40,3 +40,46 @@ LSHSearcher::LSHSearcher(int k, int L, double w, int seed, int dim)
         }
     }
 }
+
+//Compute the ID of each image
+unsigned int LSHSearcher::computeID(const vector<double>& v, int l_index) const {
+    long long id = 0;
+    //apply the formula from theory to compute the images ids
+    for (int j = 0; j < k; ++j) {
+        double dot_product = 0.0;
+        for (int d = 0; d < dimension; ++d) {
+            dot_product += hash_funcs[l_index][j].a[d] * v[d];
+        }
+        
+        long long h = static_cast<long long>(floor((dot_product + hash_funcs[l_index][j].b) / w));
+        
+        // we use this trick to work only with positive values
+        long long pos_h= ((h % M) + M) % M;
+        
+        /*
+        compute r_i * h_i based on the series of the notes,
+        utilizing the properties of modulo %
+        */
+        long long term = (hash_funcs[l_index][j].r * pos_h) % M;
+        id = (id + term) % M;
+    }
+    // unsigned int cast, because we care only about positive values
+    return static_cast<unsigned int>(id); 
+}
+
+// assign each id to its desired bucket based on hashing
+void LSHSearcher::buildIndex(const vector<Image>& images) {
+    int n = images.size();
+    table_size = max(1, n / 4); // we used n / 4 as per the recommendations, 1 to prevent divisons with zero
+    // initialize the hash tables
+    hash_tables.assign(L, vector<Bucket>(table_size));
+
+    for (int i = 0; i < n; i++) {
+        const vector<double>& image_vec = images[i].getImageVector();
+        // put every image in the corresponding bucket for every hash table j
+        for (int j = 0; j < L; ++j) {
+            unsigned int id = computeID(image_vec, j);
+            int g_p = id % table_size; 
+            hash_tables[j][g_p].push_back({i, id});
+        }
+    }
