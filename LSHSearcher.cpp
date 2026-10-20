@@ -83,3 +83,45 @@ void LSHSearcher::buildIndex(const vector<Image>& images) {
             hash_tables[j][g_p].push_back({i, id});
         }
     }
+}
+
+// Search through potential candidates and return top 10 closest images
+vector<SearchResult> LSHSearcher::search(const vector<double>& query_vector, const vector<Image>& images) {
+    unordered_set<int> unique_candidates; // avoid computing Euclidean distance for the same image multiple times across other tables
+
+    for (int i = 0; i < L; ++i) {
+        unsigned int  query_id_val = computeID(query_vector, i);
+        int g_q = query_id_val % table_size;
+        
+        const auto& bucket = hash_tables[i][g_q]; // return vector(bucket) where my image vector is hashed
+        
+        for (auto j = bucket.begin(); j != bucket.end(); ++j) {
+            // only make it candidate if it has the same ID with our query vector
+            if (j->id_val == query_id_val) {
+                unique_candidates.insert(j->image_id);
+            }
+        }   
+    }
+
+    vector<SearchResult> results;
+    // reserve empty space for the potential image candidates
+    results.reserve(unique_candidates.size());
+    // compute euclidean distance only for potential unique closest images
+    for (auto i = unique_candidates.begin(); i != unique_candidates.end(); ++i) {
+        const int image_id = *i;
+        if (image_id < 0 || static_cast<size_t>(image_id) >= images.size()) { // Check if the image_id is valid
+            continue; // Skip if the image_id is not found in the dataset
+        }
+        else {
+            double dist = euclidean_distance(query_vector, images[image_id].getImageVector());
+            results.push_back({images[image_id].getImageId(), dist});
+        }
+    }
+    //Sort only the top 10 closest images
+    
+    size_t limit = min(results.size(), 10UL); // Limit to 10 results
+    partial_sort(results.begin(),results.begin() + limit,results.end());
+    results.resize(limit); 
+    
+    return results;
+}
