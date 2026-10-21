@@ -76,3 +76,26 @@ void HyperCubeSearcher::buildIndex(const std::vector<Image>& images){
         hash_table[vertex].push_back(i);
     }
 }
+
+//search and return the top 10 closest images
+vector<SearchResult> HyperCubeSearcher::search(const vector<double>& query_vector, const vector<Image>& images){
+    int images_checked = 0;
+    int probes_checked =  0;
+    // get the vertex of our vector
+    int query_vertex = computeVertex(query_vector);
+    vector<SearchResult> results;
+    // save in vector the euclidean distance and image_index of every image inside same bucket staying below upper limit
+    for (auto i = hash_table[query_vertex].begin(); i != hash_table[query_vertex].end() && images_checked < M; i++){
+        ++images_checked; //vertex checked counter
+        int image_index = *i;
+        vector<double> entry_vector = images[image_index].getImageVector();
+        double dist = euclidean_distance(query_vector, entry_vector);
+        results.push_back({images[image_index].getImageId(), dist});
+    }
+    ++probes_checked; //end of for, bucket is checked (either fully or partially depending on images_checked)
+    
+    /* potential implementation of a recursive function for the approximation of the buckets
+    with the given humming distance so that we compare also the images from those neighbours that
+    are close to our query's vector bucket location
+    */
+}
