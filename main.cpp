@@ -8,20 +8,16 @@
 #include "ReadHPatchesData.h"
 #include "kmeans.h"
 #include "ImageVector.h"
+#include "IVFFlat.h"
+#include <cmath>
+
 
 #define ERROR -1
 
 using namespace std;
 namespace fs = filesystem;
 
-struct ImgVectorRecord
-{
-    string dataset;
-    string set; //validation/train/test or 0
-    string sequence;
-    int imgId;
-    vector<double> histogram;
-};
+
 
 
 int main(int argc, char* argv[])
@@ -210,6 +206,34 @@ int main(int argc, char* argv[])
     cout<< "MirFlickr vectors: " << mirVectors.size() <<endl;
     cout << "Validation data final: " << validationData.size() << endl;
     cout << "Test data final: " << testData.size() << endl;
+
+
+    //IVFFLAT SEARCH
+    int nProbe=5;
+    int ivfcluster = ceil(sqrt(validationData.size()));
+    
+    IVFFlatSearch ivf(ivfcluster, nProbe, seed);
+    ivf.buildIndex(validationData);
+
+    for(int i=0; i<validationQueries.size(); i++)
+    {
+        vector<SearchResult> qres = ivf.search(validationQueries[i].histogram, validationData);
+
+        cout<<"Query results: " << qres.size()<<endl;
+    }
+
+
+    int testClusters = ceil(sqrt(testData.size()));
+    IVFFlatSearch testIndex(testClusters, nProbe, seed);
+    testIndex.buildIndex(testData);
+
+    for(int i=0; i<testQueries.size(); i++)
+    {
+        vector<SearchResult> qres = testIndex.search(testQueries[i].histogram, testData);
+
+        cout<<"Test results: " << qres.size()<<endl;
+    }
+    
 
     return 0;
 }
