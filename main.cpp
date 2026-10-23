@@ -2,61 +2,183 @@
 #include <fstream>
 #include <string>
 #include <filesystem>
+#include <vector>
+// image and data manipulation headers
 #include "ReadSplitData.h"
 #include "StoreSplitData.h"
 #include "ReadHPatchesData.h"
+#include "kmeans.h"
+#include "ImageVector.h" // header of Image class
+#include <cstring>
+// search algorithm headers
+#include "LSHSearcher.h"
+#include "ExactSearcher.h"
 
 #define ERROR -1
 
+// for convenience
 using namespace std;
-
+namespace fs = std::filesystem;
 
 int main(int argc, char* argv[])
 {
-
-    string hpFile, mirFile, splitFile;
-
+    string hpFile, mirFile, splitFile, given_set, outputFile;
+    int vocab = 0, S = 500,  seed = 0;
+    // variables necessary for the methods (and their default values)
+    string search_method = "";
+    int L = 5;
+    int K = 4;
+    double w = 0.05;
+    // Check the arguments of main
     for (int i=1; i<argc; i++)
     {
-        
+        if (i + 1 > argc){
+            cout << "Missing argument for " << argv[i] << endl;
+            return ERROR;
+        }
 
         string arg = argv[i];
 
-        if (arg == "-hp" && i+1 < argc)
-        {
-            hpFile = argv[i+1];
-            i++;
+        if (arg == "-hp"){
+            hpFile = argv[++i];
         }
-        else if  (arg == "-mir" && i+1 < argc)
-        {
-            mirFile = argv[i+1];
-            i++;
+        else if  (arg == "-mir"){
+            mirFile = argv[++i];
         }
-        else if(arg == "-split" && i+1 < argc)
-        {
-            splitFile = argv[i+1];
-            i++;
+        else if(arg == "-split"){
+            splitFile = argv[++i];
         }
-        else
-        {
-            cout << "Unexpected argument in command line\n";
-            return -1;
+        else if(arg == "-vocab"){
+            vocab = atoi(argv[++i]);
+        }
+        else if(arg == "-S"){
+            S = atoi(argv[++i]);
+        }
+        else if(arg == "-set"){
+            given_set = argv[++i];
+        }
+        else if(arg == "-o"){
+            outputFile = argv[++i];
+        }
+        else if(arg == "-seed"){
+            seed = atoi(argv[++i]);
+        }
+        else if (arg == "-exact") {
+            search_method = "exact";
+        }
+        else if (arg == "-lsh") {
+            search_method = "lsh";
+        }
+        else if (arg == "-L") {
+            L = atoi(argv[++i]);
+        }
+        else if (arg == "-k") {
+            K = atoi(argv[++i]);
+        }
+        else if (arg == "-w") {
+            w = atof(argv[++i]);
+        }
+        else {
+            continue; // for now
         }
     }
-
-    if(ReadSplitData(splitFile) == ERROR)
+    // read data from split file
+    if (ReadSplitData(splitFile) == ERROR)
     {
         return ERROR;
     }
 
+    // Get random S SHIFT descriptors from training set of HPatches
+    cout << "Get SIFT descriptors from training set HPatches" << endl;
+    vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, seed);
 
-    GetHPImages(hpFile);
-    //Test the sequences
-    // cout<<"Seqs: "<<GetSplitSize()<<endl;
-    // PrintSequences("train");
-    // PrintSequences("validation");
-    // PrintSequences("test");
+    cout << "Train Kmeans with  K=" << vocab << endl;
+    // find the kmeans and their centroids
+    KResult kRes = runKMeans(trainDescs, vocab, seed);
+    vector<Desc> centroids = kRes.centroids;
+    
+    // we dont need this vector anymore as we found the K centers
+    trainDescs.clear(); 
 
+    // Creation of the database and queries
+    vector<Image> database;
+    vector<Image> queries;
 
+    cout << "Create the database and queries from this set: " << given_set << endl;
+    cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
+    for (int i=0; i<GetSplitSize(); i++)
+    {
+        Sequence seq = GetSplitSequence(i);
+
+        if (seq.GetSubset() != given_set) {
+            continue;
+        }
+        // check if we have a valid folder and file
+        fs::path seqPath = fs::path(hpFile) / seq.GetName();
+        if(!fs::exists(seqPath) || !fs::is_directory(seqPath)) continue;
+        // images that we want have the names (1 till 6)
+        for (int img_num = 1; img_num <= 6; img_num++)
+        {
+            string imgName = to_string(img_num) + ".ppm";
+            fs::path imgPath = seqPath / imgName;
+            // get descriptors for these images only
+            vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+            
+            // create the image object for each of the entries that we encounter
+            string image_id = seq.GetName() + "/" + to_string(img_num);
+            Image img(image_id, "hpatches", given_set);
+            
+            // store the inner image vector of each entry
+            img.CreateImageVector(descriptors, centroids);
+
+            // the first image is our query, the rest 5 are in the database
+            if (img_num == 1) {
+                queries.push_back(img);
+            } else {
+                database.push_back(img);
+            }
+        }
+    }
+
+    // Run LSH Search algorithm
+    if (search_method == "lsh") 
+    {
+        cout << "LSH Search" << endl;
+
+        LSHSearcher lsh(K, L, w, seed, vocab);
+        lsh.buildIndex(database); 
+        // for each query, search the top 10 closest images from the database
+        for (size_t i = 0; i < queries.size(); i++) 
+        {
+            vector<SearchResult> result = lsh.search(queries[i].getImageVector(), database);
+            cout << "Query: " << queries[i].getImageId() << endl;
+
+            for (size_t j = 0; j < result.size(); j++) {
+                cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
+            }
+            cout << endl;
+        }
+    }
+    // Run Exact Search Algorithm
+    else if (search_method == "exact") 
+    {
+        cout << "Exhaustive Search" << endl;
+
+        ExactSearcher exact;
+
+        for (size_t i = 0; i < queries.size(); i++) 
+        {
+            // store query vector and distances from it and every other entry of database
+            exact.store(queries[i].getImageVector(), database);
+            vector<SearchResult> result = exact.search();
+            cout << "Query: " << queries[i].getImageId() << endl;
+            
+            for (size_t j = 0; j < result.size(); j++) {
+                 cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
+            }
+            cout << endl;
+        }
+    }
+    // for now
     return 0;
 }
