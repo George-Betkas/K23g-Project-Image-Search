@@ -2,236 +2,256 @@
 #include <fstream>
 #include <string>
 #include <filesystem>
-
+#include <vector>
+// image and data manipulation headers
 #include "ReadSplitData.h"
 #include "StoreSplitData.h"
 #include "ReadHPatchesData.h"
+//Added includes
+#include <opencv2/opencv.hpp>
 #include "kmeans.h"
 #include "ImageVector.h"
 #include "IVFFlat.h"
 #include <cmath>
+#include "ExactSearcher.h"
+#include "LSHSearcher.h"
 
 
 #define ERROR -1
 
+// for convenience
 using namespace std;
-namespace fs = filesystem;
-
-
-
+namespace fs = std::filesystem;
 
 int main(int argc, char* argv[])
 {
-
-    string hpFile, mirFile, splitFile;
-    int S, seed, D;
-
+    string hpFile, mirFile, splitFile, given_set, outputFile;
+    int vocab = 0, S = 500,  seed = 0, D=1000, kClusters = -1, nProbe = 5;
+    // variables necessary for the methods (and their default values)
+    string search_method = "";
+    int L = 5;
+    int K = 4;
+    double w = 0.05;
+    // Check the arguments of main
     for (int i=1; i<argc; i++)
     {
-        
+        if (i + 1 > argc){
+            cout << "Missing argument for " << argv[i] << endl;
+            return ERROR;
+        }
 
         string arg = argv[i];
 
-        if (arg == "-hp" && i+1 < argc)
-        {
-            hpFile = argv[i+1];
-            i++;
+        if (arg == "-hp"){
+            hpFile = argv[++i];
         }
-        else if  (arg == "-mir" && i+1 < argc)
-        {
-            mirFile = argv[i+1];
-            i++;
+        else if  (arg == "-mir"){
+            mirFile = argv[++i];
         }
-        else if(arg == "-split" && i+1 < argc)
-        {
-            splitFile = argv[i+1];
-            i++;
+        else if(arg == "-split"){
+            splitFile = argv[++i];
         }
-        else if(arg =="-S" && i+1 <argc)
-        {
-            S=stoi(argv[i+1]);
-            i++;
+        else if(arg == "-vocab"){
+            vocab = atoi(argv[++i]);
         }
-        else if(arg =="-seed" && i+1 <argc)
-        {
-            seed=stoi(argv[i+1]);
-            i++;
+        else if(arg == "-S"){
+            S = atoi(argv[++i]);
         }
-        else if(arg =="-D" && i+1 <argc)
-        {
-            D=stoi(argv[i+1]);
-            i++;
+        else if(arg == "-set"){
+            given_set = argv[++i];
         }
-        else
-        {
-            cout << "Unexpected argument in command line\n";
-            return -1;
+        else if(arg == "-o"){
+            outputFile = argv[++i];
+        }
+        else if(arg == "-seed"){
+            seed = atoi(argv[++i]);
+        }
+        else if (arg == "-exact") {
+            search_method = "exact";
+        }
+        else if (arg == "-lsh") {
+            search_method = "lsh";
+        }
+        else if (arg == "-ivfflat") {
+            search_method = "ivfflat";
+        }
+        else if (arg == "-L") {
+            L = atoi(argv[++i]);
+        }
+        else if (arg == "-D") {
+            D = atoi(argv[++i]);
+        }
+        else if (arg == "-k") {
+            K = atoi(argv[++i]);
+        }
+        else if (arg == "-w") {
+            w = atof(argv[++i]);
+        }
+        else if (arg == "-kclusters") {
+            kClusters = atoi(argv[++i]);
+        }
+        else if (arg == "-nprobe") {
+            nProbe = atoi(argv[++i]);
+        }
+        else {
+            continue; // for now
         }
     }
-
-    //READ SPLIT FILE
-    if(ReadSplitData(splitFile) == ERROR)
+    // read data from split file
+    if (ReadSplitData(splitFile) == ERROR)
     {
         return ERROR;
     }
 
-    //GET TRAINING DATA
-    vector<Desc> trainDesc = GetHPatchesTrainingDescriptors(hpFile, S, seed);
-    cout<<"Train descriptors:" << trainDesc.size() << endl;
 
-    //K-MEANS
-    int K = 8;
-    KResult res = runKMeans(trainDesc, K, seed);
-    cout<< "Centers: " << res.centroids.size() <<endl;
-    cout<< "Cluster Assignments: " << res.assignments.size() <<endl;
-    cout<<"Iters: "<< res.iterations<<endl;
+    // Get random S SHIFT descriptors from training set of HPatches
+    cout << "Get SIFT descriptors from training set HPatches" << endl;
+    vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, seed);
+
+    cout << "Train Kmeans with  K=" << vocab << endl;
+    // find the kmeans and their centroids
+    KResult kRes = runKMeans(trainDescs, vocab, seed);
+    vector<Desc> centroids = kRes.centroids;
     
-    //GET HPATCHES IMAGE VECTORS
-    vector<ImgVectorRecord> hpVectors;
+    // we dont need this vector anymore as we found the K centers
+    trainDescs.clear(); 
 
-    for(int i=0; i<GetSplitSize(); i++)
+    // Creation of the database and queries
+    vector<Image> database;
+    vector<Image> queries;
+
+    cout << "Create the database and queries from this set: " << given_set << endl;
+    cv::Ptr<cv::SIFT> sift = cv::SIFT::create(); 
+
+        for (int i=0; i<GetSplitSize(); i++)
     {
         Sequence seq = GetSplitSequence(i);
 
+        if (seq.GetSubset() != given_set) {
+            continue;
+        }
+        // check if we have a valid folder and file
         fs::path seqPath = fs::path(hpFile) / seq.GetName();
-
-        for(int n=1; n<7; n++)
+        if(!fs::exists(seqPath) || !fs::is_directory(seqPath)) continue;
+        // images that we want have the names (1 till 6)
+        for (int img_num = 1; img_num <= 6; img_num++)
         {
-            fs::path imgPath = seqPath / (to_string(n) + ".ppm");
-
-            if(!fs::is_regular_file(imgPath))
-            {
-                cerr<< "Image not found: " << imgPath << endl;
-                continue;
-            }
+            string imgName = to_string(img_num) + ".ppm";
+            fs::path imgPath = seqPath / imgName;
+            // get descriptors for these images only
+            vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
             
-            vector<Desc> descriptors = GetImageDescriptors(imgPath.string());
-
+            //check for empty descriptors
             if(descriptors.empty())
             {
                 continue;
             }
+            // create the image object for each of the entries that we encounter
+            string image_id = seq.GetName() + "/" + to_string(img_num);
+            Image img(image_id, "hpatches", given_set);
             
-            vector<double> histogram = CreateImageVector(descriptors, res.centroids);
+            // store the inner image vector of each entry
+            img.CreateImageVector(descriptors, centroids);
 
-            hpVectors.push_back({"HPatches", seq.GetSubset(),seq.GetName(), n, histogram});
-
-
+            // the first image is our query, the rest 5 are in the database
+            if (img_num == 1) {
+                queries.push_back(img);
+            } else {
+                database.push_back(img);
+            }
         }
     }
 
-    cout<<"HPatches image vectors: " << hpVectors.size() << endl;
 
-
-    //HPATCHES QUERIES
-    vector<ImgVectorRecord> validationQueries;
-    vector<ImgVectorRecord> validationData;
-    vector<ImgVectorRecord> testQueries;
-    vector<ImgVectorRecord> testData;
-
-    for(const ImgVectorRecord& image : hpVectors)
-    {
-        if(image.set == "validation")
-        {
-            if(image.imgId == 1)
-            {
-                validationQueries.push_back(image);
-            }
-            else
-            {
-                validationData.push_back(image);
-            }
-        }
-        else if (image.set == "test")
-        {
-            if(image.imgId == 1)
-            {
-                testQueries.push_back(image);    
-            }
-            else
-            {
-                testData.push_back(image);
-            }
-        }
-        
-        
-    }
-
-    cout<<"Validation Queries: " << validationQueries.size() << endl;
-    cout<<"Validation Database: " << validationData.size() << endl;
-
-    cout<<"Test Queries: " << testQueries.size() << endl;
-    cout<<"Test Database: " << testData.size() << endl;
-
-    //GET MIRFLICKR IMAGE VECTORS
-    vector<ImgVectorRecord> mirVectors;
+    //Creation and addition of mirflickr distractors to our databases
     int validImg = 0;
 
-    if(D != 1000 && D != 5000 && D != 10000 && D != 25000)
+    for(int id=1; id<=25000 && validImg < D; id++)
     {
-        cerr << "Invalid value for D..." << endl;
-        return ERROR;
-    }
-    
-    for(int i=1; i<=25000 && validImg < D; i++)
-    {
-        fs::path imgPath = fs::path(mirFile) / ("im"+to_string(i)+".jpg");
+        fs::path imgPath = fs::path(mirFile) / ("im" + to_string(id) + ".jpg");
 
         if(!fs::is_regular_file(imgPath))
         {
             continue;
         }
 
-        vector<Desc> descriptors = GetImageDescriptors(imgPath.string());
+        vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
 
         if(descriptors.empty())
         {
-            continue;  
+            continue;
         }
 
-        vector<double> histogram = CreateImageVector(descriptors, res.centroids);
+        Image img(imgPath.filename().string(), "mirflickr", "distractor");
+        img.CreateImageVector(descriptors, centroids);
+        database.push_back(img);
 
-        mirVectors.push_back({"MirFlickr", "0", imgPath.filename().string(), 0, histogram});
-
-        validImg++;
+        validImg ++;
     }
 
-    //ADDING MIRFLICKR DISTRACTIONS TO HPATCHES QUERIES
-    for(int i=0; i<mirVectors.size(); i++)
-    {
-        validationData.push_back(mirVectors[i]);
-        testData.push_back(mirVectors[i]);
-    }
-
-    cout<< "MirFlickr vectors: " << mirVectors.size() <<endl;
-    cout << "Validation data final: " << validationData.size() << endl;
-    cout << "Test data final: " << testData.size() << endl;
-
-
-    //IVFFLAT SEARCH
-    int nProbe=5;
-    int ivfcluster = ceil(sqrt(validationData.size()));
     
-    IVFFlatSearch ivf(ivfcluster, nProbe, seed);
-    ivf.buildIndex(validationData);
 
-    for(int i=0; i<validationQueries.size(); i++)
+    //Run LSH Search algorithm
+    if (search_method == "lsh") 
     {
-        vector<SearchResult> qres = ivf.search(validationQueries[i].histogram, validationData);
+        cout << "LSH Search" << endl;
 
-        cout<<"Query results: " << qres.size()<<endl;
+        LSHSearcher lsh(K, L, w, seed, vocab);
+        lsh.buildIndex(database); 
+        // for each query, search the top 10 closest images from the database
+        for (size_t i = 0; i < queries.size(); i++) 
+        {
+            vector<SearchResult> result = lsh.search(queries[i].getImageVector(), database);
+            cout << "Query: " << queries[i].getImageId() << endl;
+
+            for (size_t j = 0; j < result.size(); j++) {
+                cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
+            }
+            cout << endl;
+        }
     }
-
-
-    int testClusters = ceil(sqrt(testData.size()));
-    IVFFlatSearch testIndex(testClusters, nProbe, seed);
-    testIndex.buildIndex(testData);
-
-    for(int i=0; i<testQueries.size(); i++)
+    // Run Exact Search Algorithm
+    else if (search_method == "exact") 
     {
-        vector<SearchResult> qres = testIndex.search(testQueries[i].histogram, testData);
+        cout << "Exhaustive Search" << endl;
 
-        cout<<"Test results: " << qres.size()<<endl;
+        ExactSearcher exact;
+
+        for (size_t i = 0; i < queries.size(); i++) 
+        {
+            // store query vector and distances from it and every other entry of database
+            exact.store(queries[i].getImageVector(), database);
+            vector<SearchResult> result = exact.search();
+            cout << "Query: " << queries[i].getImageId() << endl;
+            
+            for (size_t j = 0; j < result.size(); j++) {
+                 cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
+            }
+            cout << endl;
+        }
+    }
+    //Run IVFFlat algorithm
+    else if (search_method == "ivfflat") 
+    {   
+        int clusters = kClusters;
+        if(clusters == -1)
+        {
+            clusters = static_cast<int>(ceil(sqrt(static_cast<double>(database.size()))));
+            
+        }
+
+        
+        IVFFlatSearch ivf(clusters, nProbe, seed);
+        ivf.buildIndex(database);
+
+        for(size_t i = 0; i<queries.size(); i++)
+        {
+            vector<SearchResult> results = ivf.search(queries[i].getImageVector(), database);
+
+            cout<<"Query: " << queries[i].getImageId() << " Results: " << results.size() << endl;
+
+        }
+
     }
     
 
