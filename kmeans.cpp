@@ -4,6 +4,7 @@
 
 using namespace std;
 
+//Gets the squared Euclidean distance of two vectors
 double distance(const Desc& a, const Desc& b)
 {
     double sum = 0;
@@ -19,25 +20,25 @@ double distance(const Desc& a, const Desc& b)
 }
 
 
-
+//Selects the first centroid randomly and chooses the next ones based on weighted probability
 vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
 {
     vector<Desc> centroids;
 
     mt19937 gen(seed);
 
+    //Selects the first centroid randomly
     uniform_int_distribution<int> firstDist(0, Descs.size() -1);
-
     int firstIndex = firstDist(gen);
-
     centroids.push_back(Descs[firstIndex]);
 
+    //Adds the remaining centroids using weighted random choices
     while(centroids.size() < K)
     {
         vector<double> distances(Descs.size());
 
+        //Find each desc distance to nearest centroid
         for(int i=0; i<Descs.size(); i++)
-
         {
             double minDist = distance(Descs[i],centroids[0]);
 
@@ -93,12 +94,13 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
     bool changed = true;
     int iter = 0;
 
+    //Repeat assignment and centroid updates until assignments stop changing
     while(changed)
     {
         changed = false;
         iter++;
         
-    
+        //Assign each descriptor to nearest centoid
         for(int i=0; i<Descs.size(); i++)
         {
             int bestCluster = 0;
@@ -123,7 +125,7 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
 
         }
 
-
+        //Update each centroid to the mean of assigned descriptors
         for(int k =0; k< centroids.size(); k++)
         {
             
@@ -145,7 +147,7 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
                 }
             }
 
-
+            //Keep the centroid unchanged if its cluster is empty
             if(count>0)
             {
                 for(int j=0; j<sum.size(); j++)

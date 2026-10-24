@@ -9,16 +9,18 @@
 
 using namespace std;
 
+//Stores the sequences loaded from the split file
 static SplitStore MySplitData;
 
-
 int ReadSplitData(string path)
-{
+{   
+    //Open the split file
     ifstream file (path);
     if(file.is_open())
     {
         string seq,sub;
 
+        //Read each sequence and its subset
         while(file >> seq >> sub)
         {
             MySplitData.Insert(seq,sub);
@@ -37,16 +39,19 @@ int ReadSplitData(string path)
 
 int GetSplitSize(void)
 {
+    //Return the number of stored sequences
     return MySplitData.GetSize();
 }
 
 Sequence GetSplitSequence(int Pos)
 {
+    //Return the sequence at a given position
     return MySplitData.GetSequence(Pos);
 }
 
 void PrintSequences(string name)
 {
+    //Count sequences in a given subset
     int count=0;
 
     for (int i=0; i<MySplitData.GetSize(); i++)

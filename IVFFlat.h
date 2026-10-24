@@ -1,38 +1,30 @@
 #ifndef IVFFLAT_SEARCH
 #define IVFFLAT_SEARCH
     #include "ImageVector.h"
-    #include "SearchResult.h"
     #include "kmeans.h"
     #include <vector>
 
     using namespace std;
 
-    struct ImgVectorRecord
-    {
-        string dataset;
-        string set; //validation/train/test or 0
-        string sequence;
-        int imgId;
-        vector<double> histogram;
-    };
-
-
+    //Searches image vectors using an inverted file index
     class IVFFlatSearch
     {
         private:
-            int kClusters;
-            int nProbe;
+            int kClusters; //Number of clusters in the index
+            int nProbe; //Number of clusters searched per img query
             int seed;
 
-            vector<Desc> centroids;
-            vector<vector<int>> invertedLists;
+            vector<Desc> centroids; //Cluster centers for the img vectors
+            vector<vector<int>> invertedLists; //images grouped by cluster
         
         public:
             IVFFlatSearch(int kClusters, int nProbe, int seed);
 
-            void buildIndex(const vector<ImgVectorRecord>& images);
+            //Builds the clusters and their inverted lists
+            void buildIndex(const vector<Image>& images);
 
-            vector<SearchResult> search(const vector<double>& query, const vector<ImgVectorRecord>& images) const;
+            //Searches selected lists and returns the nearest images
+            vector<SearchResult> search(const vector<double>& query, const vector<Image>& images) const;
     };
 
     
