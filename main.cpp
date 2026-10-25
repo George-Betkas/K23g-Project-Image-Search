@@ -13,6 +13,9 @@
 // search algorithm headers
 #include "LSHSearcher.h"
 #include "ExactSearcher.h"
+#include "LSHSearcher.h"
+#include "IVFPQ.h"
+
 
 #define ERROR -1
 
@@ -68,6 +71,12 @@ int main(int argc, char* argv[])
         }
         else if (arg == "-lsh") {
             search_method = "lsh";
+        }
+        else if (arg == "-ivfflat") {
+            search_method = "ivfflat";
+        }
+        else if (arg == "-ivfpq") {
+            search_method = "ivfpq";
         }
         else if (arg == "-L") {
             L = atoi(argv[++i]);
@@ -179,6 +188,54 @@ int main(int argc, char* argv[])
             cout << endl;
         }
     }
-    // for now
+    //Run IVFFlat algorithm
+    else if (search_method == "ivfflat") 
+    {   
+        int clusters = kClusters;
+        if(clusters == -1)
+        {
+            clusters = static_cast<int>(ceil(sqrt(static_cast<double>(database.size()))));
+            
+        }
+
+        
+        IVFFlatSearch ivf(clusters, nProbe, seed);
+        ivf.buildIndex(database);
+
+        for(size_t i = 0; i<queries.size(); i++)
+        {
+            vector<SearchResult> results = ivf.search(queries[i].getImageVector(), database);
+
+            cout<<"Query: " << queries[i].getImageId() << " Results: " << results.size() << endl;
+
+        }
+
+    }
+
+    else if(search_method == "ivfpq")
+    {
+        int nProbe=5;
+        int M =4;
+        int nbits=2;
+
+        int clusters = static_cast<int>(ceil(sqrt(static_cast<double>(database.size()))));
+
+        IVFPQSearch ivfpq(clusters, nProbe, seed, nbits, M);
+        ivfpq.buildIndex(database);
+
+        for(int i = 0; i<queries.size(); i++)
+        {
+            vector<SearchResult> results = ivfpq.search(queries[i].getImageVector(), database);
+
+            cout<<"Query: " <<queries[i].getImageId()<< " Results: " << results.size() << endl;
+
+            for(int j =0; j< results.size(); j++)
+            {
+                cout << " Rank: " << j+1 << ": " << results[j].image_id << " (Distance: " << results[j].distance << ")" <<endl;
+            }
+        }
+    }
+    
+
     return 0;
 }
