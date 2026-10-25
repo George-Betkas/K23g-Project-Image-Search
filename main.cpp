@@ -15,6 +15,7 @@
 #include <cmath>
 #include "ExactSearcher.h"
 #include "LSHSearcher.h"
+#include "IVFPQ.h"
 
 
 #define ERROR -1
@@ -75,6 +76,9 @@ int main(int argc, char* argv[])
         else if (arg == "-ivfflat") {
             search_method = "ivfflat";
         }
+        else if (arg == "-ivfpq") {
+            search_method = "ivfpq";
+        }
         else if (arg == "-L") {
             L = atoi(argv[++i]);
         }
@@ -123,7 +127,7 @@ int main(int argc, char* argv[])
     cout << "Create the database and queries from this set: " << given_set << endl;
     cv::Ptr<cv::SIFT> sift = cv::SIFT::create(); 
 
-        for (int i=0; i<GetSplitSize(); i++)
+    for (int i=0; i<GetSplitSize(); i++)
     {
         Sequence seq = GetSplitSequence(i);
 
@@ -252,6 +256,30 @@ int main(int argc, char* argv[])
 
         }
 
+    }
+
+    else if(search_method == "ivfpq")
+    {
+        int nProbe=5;
+        int M =4;
+        int nbits=2;
+
+        int clusters = static_cast<int>(ceil(sqrt(static_cast<double>(database.size()))));
+
+        IVFPQSearch ivfpq(clusters, nProbe, seed, nbits, M);
+        ivfpq.buildIndex(database);
+
+        for(int i = 0; i<queries.size(); i++)
+        {
+            vector<SearchResult> results = ivfpq.search(queries[i].getImageVector(), database);
+
+            cout<<"Query: " <<queries[i].getImageId()<< " Results: " << results.size() << endl;
+
+            for(int j =0; j< results.size(); j++)
+            {
+                cout << " Rank: " << j+1 << ": " << results[j].image_id << " (Distance: " << results[j].distance << ")" <<endl;
+            }
+        }
     }
     
 
