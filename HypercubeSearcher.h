@@ -41,4 +41,6 @@ class HyperCubeSearcher{
         void buildIndex(const std::vector<Image>& images);
         // search and return the 10 closest images
         std::vector<SearchResult> search(const std::vector<double>& query_vector, const std::vector<Image>& images);
+        // get nearby neighbors based on the hamming distance
+        void getHammingNeighbors(int query_vertex, int start, int hum, int kproj, std::vector<int>&neighbors);
 };
