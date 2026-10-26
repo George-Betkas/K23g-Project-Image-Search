@@ -4,14 +4,13 @@
 #include "ImageVector.h"
 #include <random>
 
-// structure useful for the projection function
-struct HashFunction {
-    std::vector<double> a;
-    double b;
-};
-
 class HyperCubeSearcher{
     private:
+    // structure useful for the projection function
+        struct HashFunction {
+            std::vector<double> a;
+            double b;
+        };
     // values that are essential for the method to work
         int dimension; // for vector a
         int kproj; // nubmer of hash functions
