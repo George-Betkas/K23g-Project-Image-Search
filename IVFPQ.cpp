@@ -31,7 +31,7 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     //Converts image vectors to the format used by kmeans
     vector<Desc> imgVectors;
 
-    for(int i=0; i<images.size(); i++)
+    for(size_t i=0; i<images.size(); i++)
     {
         Desc point;
         point.values = images[i].getImageVector();
@@ -50,7 +50,7 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     }
     
     //Each subvector codebook needs enough vectors for its centers
-    if(cbSize > imgVectors.size())
+    if(static_cast<size_t>(cbSize) > imgVectors.size())
     {
         cerr<< "CB centers are too many for the available images" << endl;
         return;
@@ -118,14 +118,14 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     //Computes the residual of every image (ImageVector - IVF centroid)
     vector<Desc> residuals(imgVectors.size());
 
-    for(int imageId =0; imageId < imgVectors.size(); imageId++)
+    for(size_t imageId =0; imageId < imgVectors.size(); imageId++)
     {
         int clusterId = assignments[imageId];
 
         const Desc& ImageVector = imgVectors[imageId];
         const Desc& centroid = centroids[clusterId];
 
-        for(int i=0; i<ImageVector.values.size(); i++)
+        for(size_t i=0; i<ImageVector.values.size(); i++)
         {
             residuals[imageId].values.push_back(ImageVector.values[i] - centroid.values[i]);
         }
@@ -137,7 +137,7 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     //For every image, we store one codeword index for each of its subvectors
     imgCodes.assign(residuals.size(), vector<int>(M));
 
-    for(size_t i=0; i<M; i++)
+    for(size_t i=0; i<static_cast<size_t>(M); i++)
     {
         //Contains the current subvector from every imag residual        
         vector<Desc> sVectors;
@@ -164,7 +164,7 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
         pqCodebooks[i] =codebookRes.centroids;
 
         //We also save the nearest image code Id for each image subvector
-        for(int j = 0; j<residuals.size(); j++)
+        for(size_t j = 0; j<residuals.size(); j++)
         {
             imgCodes[j][i] = codebookRes.assignments[j];
         }
@@ -203,7 +203,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
     //Compute the image distance to every cluster center
     vector<double> centroidDist(centroids.size());
 
-    for(int c=0; c<centroids.size(); c++)
+    for(size_t c=0; c<centroids.size(); c++)
     {
         centroidDist[c] = distance(qPoint, centroids[c]);
     }
@@ -211,7 +211,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
     //Keep track of selected clusters
     vector<bool> searched(centroids.size(), false);
 
-    int clusterToSearch = nProbe;
+    size_t clusterToSearch = static_cast<size_t>(nProbe);
 
     if(clusterToSearch > centroids.size())
     {
@@ -219,11 +219,11 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
     }
 
     //Select the nearest clusters to search
-    for(int p=0; p<clusterToSearch; p++)
+    for(size_t p=0; p<clusterToSearch; p++)
     {
         int closestCluster = -1;
 
-        for(int c=0; c<centroids.size(); c++)
+        for(size_t c=0; c<centroids.size(); c++)
         {
             if(searched[c])
             {
@@ -242,7 +242,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
         Desc residualQuery;
 
         //Query residual = query -center
-        for(int i =0; i<query.size(); i++)
+        for(size_t i =0; i<query.size(); i++)
         {
             residualQuery.values.push_back(query[i] - centroids[closestCluster].values[i]);
         }
@@ -253,7 +253,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
         vector<vector<double>> lookupTable(M, vector<double>(cbSize, 0.0));
 
         //We fill the table for each M subvector pos
-        for(size_t subIndex=0; subIndex<M; subIndex++)
+        for(size_t subIndex=0; subIndex < static_cast<size_t>(M); subIndex++)
         {
             //We find the first dimension
             size_t firstDimension = subIndex* subDimension;
@@ -274,14 +274,14 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
             }
         }
 
-        for(int j = 0; j<invertedLists[closestCluster].size(); j++)
+        for(size_t j = 0; j<invertedLists[closestCluster].size(); j++)
         {
             //We get the original database index from the inverted list
             int imgIndex = invertedLists[closestCluster][j];
             double sqrDist = 0.0;
 
             //Adds the table entry selected by each image PQ code
-            for(size_t subIndex=0; subIndex < M; subIndex++)
+            for(size_t subIndex=0; subIndex < static_cast<size_t>(M); subIndex++)
             {
                 //Finds the codeword used to encode this subvector
                 int codewordId = imgCodes[imgIndex][subIndex];
@@ -296,9 +296,9 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
     }
 
     //Sort the selected images by distance
-    for(int i=0; i<results.size();i++)
+    for(size_t i=0; i<results.size();i++)
     {
-        for(int j=i+1; j<results.size(); j++)
+        for(size_t j=i+1; j<results.size(); j++)
         {
             if(results[i].distance > results[j].distance)
             {

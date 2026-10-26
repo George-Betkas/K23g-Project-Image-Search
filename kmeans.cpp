@@ -9,7 +9,7 @@ double distance(const Desc& a, const Desc& b)
 {
     double sum = 0;
 
-    for(int i=0; i< a.values.size(); i++)
+    for(size_t i=0; i< a.values.size(); i++)
     {
         double diff = a.values[i] - b.values[i];
 
@@ -33,16 +33,16 @@ vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
     centroids.push_back(Descs[firstIndex]);
 
     //Adds the remaining centroids using weighted random choices
-    while(centroids.size() < K)
+    while(centroids.size() < static_cast<size_t>(K))
     {
         vector<double> distances(Descs.size());
 
         //Find each desc distance to nearest centroid
-        for(int i=0; i<Descs.size(); i++)
+        for(size_t i=0; i<Descs.size(); i++)
         {
             double minDist = distance(Descs[i],centroids[0]);
 
-            for(int j=0; j<centroids.size(); j++)
+            for(size_t j=0; j<centroids.size(); j++)
             {
                 double dist = distance(Descs[i], centroids[j]);
 
@@ -59,7 +59,7 @@ vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
         //The higher the distance, provides highest probability of being chosen as the next centroid.
         double total = 0;
 
-        for(int i=0; i<distances.size(); i++)
+        for(size_t i=0; i<distances.size(); i++)
         {
             total += distances[i];
         }
@@ -69,7 +69,7 @@ vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
         double randomVal = randomDist(gen);
         double acc = 0;
 
-        for(int i=0; i<Descs.size(); i++)
+        for(size_t i=0; i<Descs.size(); i++)
         {
             acc += distances[i];
             if(randomVal<= acc)
@@ -101,12 +101,12 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
         iter++;
         
         //Assign each descriptor to nearest centoid
-        for(int i=0; i<Descs.size(); i++)
+        for(size_t i=0; i<Descs.size(); i++)
         {
             int bestCluster = 0;
             double bestDist = distance(Descs[i], centroids[0]);
 
-            for(int j=0; j< centroids.size(); j++)
+            for(size_t j=0; j< centroids.size(); j++)
             {
                 double dist = distance(Descs[i], centroids[j]);
 
@@ -126,19 +126,19 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
         }
 
         //Update each centroid to the mean of assigned descriptors
-        for(int k =0; k< centroids.size(); k++)
+        for(size_t k =0; k< centroids.size(); k++)
         {
             
             vector<double> sum(centroids[k].values.size(), 0.0);
             int count = 0;
 
 
-            for(int i=0; i<Descs.size(); i++)
+            for(size_t i=0; i<Descs.size(); i++)
             {
-                if(assignments[i] == k)
+                if(assignments[i] == static_cast<int>(k))
                 {
                     
-                    for(int c=0; c<Descs[i].values.size(); c++)
+                    for(size_t c=0; c<Descs[i].values.size(); c++)
                     {
                         sum[c] += Descs[i].values[c];
                     }
@@ -150,7 +150,7 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
             //Keep the centroid unchanged if its cluster is empty
             if(count>0)
             {
-                for(int j=0; j<sum.size(); j++)
+                for(size_t j=0; j<sum.size(); j++)
                 {
                     centroids[k].values[j] = sum[j] /count;
                 

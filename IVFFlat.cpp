@@ -25,7 +25,7 @@ void IVFFlatSearch::buildIndex(const vector<Image>& images)
     //Converts image vectors to the format used by kmeans
     vector<Desc> imgVectors;
 
-    for(int i=0; i<images.size(); i++)
+    for(size_t i=0; i<images.size(); i++)
     {
         Desc point;
         point.values = images[i].getImageVector();
@@ -90,7 +90,7 @@ double vectorDistance(const vector<double>& a, const vector<double>& b)
 {
     double sum =0;
 
-    for(int i=0; i<a.size(); i++)
+    for(size_t i=0; i<a.size(); i++)
     {
         double diff = a[i] - b[i]; //difference between the vectors at dimension i
 
@@ -116,7 +116,7 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
     //Compute the image distance to every cluster center
     vector<double> centroidDist(centroids.size());
 
-    for(int c=0; c<centroids.size(); c++)
+    for(size_t c=0; c<centroids.size(); c++)
     {
         //The query is not already stored in a cluster, so we compare it with every
         //centroid to decide which lists to go to
@@ -127,7 +127,7 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
     vector<bool> searched(centroids.size(), false);
 
     //We start with the nProbe amount of clusters
-    int clusterToSearch = nProbe;
+    size_t clusterToSearch = static_cast<size_t>(nProbe);
 
     //We cannot search more clusters than we have
     if(clusterToSearch > centroids.size())
@@ -136,11 +136,11 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
     }
 
     //Select the nearest clusters to search
-    for(int p=0; p<clusterToSearch; p++)
+    for(size_t p=0; p<clusterToSearch; p++)
     {
         int closestCluster = -1; //Default value as to "No cluster has been selected"
 
-        for(int c=0; c<centroids.size(); c++)
+        for(size_t c=0; c<centroids.size(); c++)
         {   
             //We skip searched clusters
             if(searched[c])
@@ -159,7 +159,7 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
         searched[closestCluster] = true;
 
         //Compare the query with the images in given cluster
-        for(int j=0; j<invertedLists[closestCluster].size(); j++)
+        for(size_t j=0; j<invertedLists[closestCluster].size(); j++)
         {
             //Gets a database image index in this cluster
             int imgIndex = invertedLists[closestCluster][j];
@@ -174,9 +174,9 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
     }
 
     //Sort the selected images by distance
-    for(int i=0; i<results.size();i++)
+    for(size_t i=0; i<results.size();i++)
     {
-        for(int j=i+1; j<results.size(); j++)
+        for(size_t j=i+1; j<results.size(); j++)
         {
             if(results[i].distance > results[j].distance)
             {

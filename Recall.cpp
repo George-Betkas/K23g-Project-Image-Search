@@ -19,7 +19,7 @@ double calcRecallK(const vector<SearchResult>& results, const vector<string>& im
     unordered_set<string> foundImages;
 
     //Checks all the k positions
-    for(int i =0; i<pendingResults; i++)
+    for(size_t i =0; i<pendingResults; i++)
     {
         //We check if the id belongs to the relevant images ids
         for(const string& id : imageIds)
@@ -49,7 +49,7 @@ double calcMeanRecallK(const vector<vector<SearchResult>>& allResults, const vec
     double recallSum = 0.0;
 
     //for every query we have, we compute the Recall@k and add it's result to the sum
-    for(int i=0; i<allResults.size(); i++)
+    for(size_t i=0; i<allResults.size(); i++)
     {
         recallSum += calcRecallK(allResults[i], imageIds[i], k);
     }

@@ -32,6 +32,7 @@ int main(int argc, char* argv[])
 {
     string hpFile, mirFile, splitFile, given_set, outputFile;
     int vocab = 0, S = 500,  seed = 0, D=1000, kClusters = -1, nProbe = 5;
+    int kproj =0, M=0, probes =0;
     // variables necessary for the methods (and their default values)
     string search_method = "";
     int L = 5;
@@ -302,7 +303,7 @@ int main(int argc, char* argv[])
 
         //We go through all the validation queries and passes each vector to the ivfflat along
         //with the database. We keep the vector to calculate the average at the end of the loop
-        for(int i=0; i<queries.size(); i++)
+        for(size_t i=0; i<queries.size(); i++)
         {
             vector<SearchResult> results = ivf.search(queries[i].getImageVector(), database);
 
@@ -328,7 +329,7 @@ int main(int argc, char* argv[])
         IVFPQSearch ivfpq(clusters, nProbe, seed, nbits, M);
         ivfpq.buildIndex(database);
 
-        for(int i = 0; i<queries.size(); i++)
+        for(size_t i = 0; i<queries.size(); i++)
         {
             vector<SearchResult> results = ivfpq.search(queries[i].getImageVector(), database);
 
@@ -344,7 +345,7 @@ int main(int argc, char* argv[])
     vector<vector<string>> relevantImages;
 
     //For every query we get the id and create the rest of the relevant image ids
-    for(int i=0; i<queries.size(); i++)
+    for(size_t i=0; i<queries.size(); i++)
     {
         relevantImages.push_back(getHPatchesImageIds(queries[i].getImageId()));
     }
@@ -357,7 +358,7 @@ int main(int argc, char* argv[])
     }
 
     //Calculates the values for each query
-    for(int i=0; i<queries.size(); i++)
+    for(size_t i=0; i<queries.size(); i++)
     {
         double recall5 = calcRecallK(allResults[i], relevantImages[i], 5);
 

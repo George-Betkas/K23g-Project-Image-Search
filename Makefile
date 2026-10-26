@@ -1,12 +1,12 @@
 #Compiler and Comp Flags
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -g $(shell pkg-config --cflags opencv4)
+CXXFLAGS = -std=c++17 -Wall -g -isystem /usr/include/opencv4
 
 #Libraries
 LIBS = $(shell pkg-config --libs opencv4)
 
 #Source Files
-SRCS = main.cpp ReadSplitData.cpp StoreSplitData.cpp ReadHPatchesData.cpp kmeans.cpp ImageVector.cpp IVFFlat.cpp
+SRCS = main.cpp ReadSplitData.cpp StoreSplitData.cpp ReadHPatchesData.cpp ImageVector.cpp kmeans.cpp ExactSearcher.cpp LSHSearcher.cpp HypercubeSearcher.cpp IVFFlat.cpp IVFPQ.cpp Recall.cpp
 
 #Object Files
 OBJS = $(SRCS:.cpp=.o)
