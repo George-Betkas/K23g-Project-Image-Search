@@ -15,7 +15,7 @@
 #include "ExactSearcher.h"
 #include "LSHSearcher.h"
 #include "IVFPQ.h"
-
+#include "HypercubeSearcher.h"
 
 #define ERROR -1
 
@@ -72,6 +72,9 @@ int main(int argc, char* argv[])
         else if (arg == "-lsh") {
             search_method = "lsh";
         }
+        else if (arg == "-hypercube"){
+            search_method = "hypercube";
+        }
         else if (arg == "-ivfflat") {
             search_method = "ivfflat";
         }
@@ -86,6 +89,15 @@ int main(int argc, char* argv[])
         }
         else if (arg == "-w") {
             w = atof(argv[++i]);
+        }
+        else if (arg == "-kproj") {
+            kproj = atoi(argv[++i]);
+        }
+        else if (arg == "-M") {
+            M = atoi(argv[++i]);
+        }
+        else if (arg == "-probes") {
+            probes = atoi(argv[++i]);
         }
         else {
             continue; // for now
@@ -184,6 +196,25 @@ int main(int argc, char* argv[])
             
             for (size_t j = 0; j < result.size(); j++) {
                  cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
+            }
+            cout << endl;
+        }
+    }
+    // Run Hypercube Search algorithm
+    else if (search_method == "hypercube")
+    {
+        cout << "Hypercube Search" << endl;
+
+        HyperCubeSearcher cube(vocab, kproj, w, M, probes, seed);
+        cube.buildIndex(database);
+
+        for (size_t i = 0; i < queries.size(); i++)
+        {
+            vector<SearchResult> result = cube.search(queries[i].getImageVector(), database);
+            cout << "Query: " << queries[i].getImageId() << endl;
+
+            for (size_t j = 0; j < result.size(); j++) {
+                cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
             }
             cout << endl;
         }
