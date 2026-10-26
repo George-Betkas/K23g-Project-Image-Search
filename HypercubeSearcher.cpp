@@ -1,4 +1,5 @@
 #include "HypercubeSearcher.h"
+#include <algorithm>
 
 using namespace std;
 
@@ -77,25 +78,58 @@ void HyperCubeSearcher::buildIndex(const std::vector<Image>& images){
     }
 }
 
+// Recursive function that gives us neighboring buckets based on the hamming distance
+void HyperCubeSearcher::getHammingNeighbors(int query_vertex, int start, int hum, int kproj, vector<int>&neighbors){
+    // if no more bits need to be changed, add neighbor bucket and return
+    if (hum == 0){
+        neighbors.push_back(query_vertex);
+        return;
+    }
+    // for every bit starting from the first (start), change one bit and call recursively the function with the necessary changes
+    /*
+        this function makes sure to check all possible combination of bit changes
+        for example in a humming distance of 2, and with a bit string 1011
+        it will also consider 0001 and not only 0111 (so basically it doesnt only work continuously but also with random selection of bits)
+    */
+    for (int i = start; i < kproj; i++){
+        int next_vertex = query_vertex ^ (1U << i); // the inner value in parentheses with the combination of XOR makes sure to change only 1 bit by shifting the 00001 bitstring
+        getHammingNeighbors(next_vertex, i + 1, hum - 1, kproj, neighbors);
+    }
+
+}
+
 //search and return the top 10 closest images
 vector<SearchResult> HyperCubeSearcher::search(const vector<double>& query_vector, const vector<Image>& images){
+    // necessary limits for the search to stop
     int images_checked = 0;
     int probes_checked =  0;
     // get the vertex of our vector
     int query_vertex = computeVertex(query_vector);
     vector<SearchResult> results;
-    // save in vector the euclidean distance and image_index of every image inside same bucket staying below upper limit
-    for (auto i = hash_table[query_vertex].begin(); i != hash_table[query_vertex].end() && images_checked < M; i++){
-        ++images_checked; //vertex checked counter
-        int image_index = *i;
-        vector<double> entry_vector = images[image_index].getImageVector();
-        double dist = euclidean_distance(query_vector, entry_vector);
-        results.push_back({images[image_index].getImageId(), dist});
-    }
-    ++probes_checked; //end of for, bucket is checked (either fully or partially depending on images_checked)
-    
-    /* potential implementation of a recursive function for the approximation of the buckets
-    with the given humming distance so that we compare also the images from those neighbours that
-    are close to our query's vector bucket location
+    /*
+    for every humming distance that we are allowed to search (kproj),
+    checking also the quantity of search images to be in our range (images),
+    and the number of buckets we have checked (probes)
     */
+    for (int hum = 0; hum <= kproj && images_checked < M && probes_checked < probes; hum++){
+        vector<int> neighbors;
+        getHammingNeighbors(query_vertex, 0, hum, kproj, neighbors); // find the neighbors based on the humming distance
+        // pass through every neighbor(bucket) and with the checks in place, start the procedure of finding the closest images
+        for (auto i = neighbors.begin(); i != neighbors.end() && images_checked < M && probes_checked < probes; i++){
+            probes_checked++; // check another bucket
+            // check every image as long as we are in limits, compute euclidean distance with our image and then save it in vector result
+            for (auto j = hash_table[*i].begin(); j != hash_table[*i].end() && images_checked < M; j++){        
+                vector<double> entry_vector = images[*j].getImageVector();
+                double dist = euclidean_distance(query_vector, entry_vector);
+                results.push_back({images[*j].getImageId(), dist});
+                images_checked++; // update checked entries
+            }
+        }
+    }
+    // known procedure using partial sort, find and return closest 10 images (used in other algorithms as well)
+    size_t limit = min(results.size(), 10UL); // Limit to 10 results
+    partial_sort(results.begin(),results.begin() + limit,results.end());
+    results.resize(limit); 
+    
+    return results;
 }
