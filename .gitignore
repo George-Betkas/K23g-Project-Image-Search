@@ -1,6 +1,7 @@
 data/hpatches/
 data/mirflickr/
 image-search-project/
+TestingKMeans/
 
 *.o
 search

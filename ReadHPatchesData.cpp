@@ -3,8 +3,14 @@
 #include "ReadSplitData.h"
 #include "StoreSplitData.h"
 #include "kmeans.h"
+#include "kmeans.h"
 #include <filesystem>
 #include "ImageVector.h"
+#include <random>
+#include <numeric>
+#include <algorithm>
+#include <filesystem>
+
 #include <random>
 #include <numeric>
 #include <algorithm>

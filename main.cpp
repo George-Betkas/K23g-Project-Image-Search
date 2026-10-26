@@ -7,15 +7,20 @@
 #include "ReadSplitData.h"
 #include "StoreSplitData.h"
 #include "ReadHPatchesData.h"
+//Added includes
+#include <opencv2/opencv.hpp>
 #include "kmeans.h"
-#include "ImageVector.h" // header of Image class
-#include <cstring>
-// search algorithm headers
-#include "LSHSearcher.h"
+#include "ImageVector.h"
+#include "IVFFlat.h"
+#include <cmath>
 #include "ExactSearcher.h"
 #include "LSHSearcher.h"
 #include "IVFPQ.h"
 #include "HypercubeSearcher.h"
+#include "LSHSearcher.h"
+#include "IVFPQ.h"
+#include "Recall.h"
+
 
 #define ERROR -1
 
@@ -26,7 +31,8 @@ namespace fs = std::filesystem;
 int main(int argc, char* argv[])
 {
     string hpFile, mirFile, splitFile, given_set, outputFile;
-    int vocab = 0, S = 500,  seed = 0;
+    int vocab = 0, S = 500,  seed = 0, D=1000, kClusters = -1, nProbe = 5;
+    int kproj =0, M=0, probes =0;
     // variables necessary for the methods (and their default values)
     string search_method = "";
     int L = 5;
@@ -84,6 +90,9 @@ int main(int argc, char* argv[])
         else if (arg == "-L") {
             L = atoi(argv[++i]);
         }
+        else if (arg == "-D") {
+            D = atoi(argv[++i]);
+        }
         else if (arg == "-k") {
             K = atoi(argv[++i]);
         }
@@ -99,6 +108,12 @@ int main(int argc, char* argv[])
         else if (arg == "-probes") {
             probes = atoi(argv[++i]);
         }
+        else if (arg == "-kclusters") {
+            kClusters = atoi(argv[++i]);
+        }
+        else if (arg == "-nprobe") {
+            nProbe = atoi(argv[++i]);
+        }
         else {
             continue; // for now
         }
@@ -108,6 +123,7 @@ int main(int argc, char* argv[])
     {
         return ERROR;
     }
+
 
     // Get random S SHIFT descriptors from training set of HPatches
     cout << "Get SIFT descriptors from training set HPatches" << endl;
@@ -126,7 +142,8 @@ int main(int argc, char* argv[])
     vector<Image> queries;
 
     cout << "Create the database and queries from this set: " << given_set << endl;
-    cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
+    cv::Ptr<cv::SIFT> sift = cv::SIFT::create(); 
+
     for (int i=0; i<GetSplitSize(); i++)
     {
         Sequence seq = GetSplitSequence(i);
@@ -145,6 +162,11 @@ int main(int argc, char* argv[])
             // get descriptors for these images only
             vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
             
+            //check for empty descriptors
+            if(descriptors.empty())
+            {
+                continue;
+            }
             // create the image object for each of the entries that we encounter
             string image_id = seq.GetName() + "/" + to_string(img_num);
             Image img(image_id, "hpatches", given_set);
@@ -161,7 +183,37 @@ int main(int argc, char* argv[])
         }
     }
 
-    // Run LSH Search algorithm
+
+    //Creation and addition of mirflickr distractors to our databases
+    int validImg = 0;
+
+    for(int id=1; id<=25000 && validImg < D; id++)
+    {
+        fs::path imgPath = fs::path(mirFile) / ("im" + to_string(id) + ".jpg");
+
+        if(!fs::is_regular_file(imgPath))
+        {
+            continue;
+        }
+
+        vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+
+        if(descriptors.empty())
+        {
+            continue;
+        }
+
+        Image img(imgPath.filename().string(), "mirflickr", "distractor");
+        img.CreateImageVector(descriptors, centroids);
+        database.push_back(img);
+
+        validImg ++;
+    }
+
+    //We have a table for every result of a query
+    vector<vector<SearchResult>> allResults;
+
+    //Run LSH Search algorithm
     if (search_method == "lsh") 
     {
         cout << "LSH Search" << endl;
@@ -172,6 +224,10 @@ int main(int argc, char* argv[])
         for (size_t i = 0; i < queries.size(); i++) 
         {
             vector<SearchResult> result = lsh.search(queries[i].getImageVector(), database);
+
+            //Adds the result to the all results vector for the later Recall@k
+            allResults.push_back(result);
+
             cout << "Query: " << queries[i].getImageId() << endl;
 
             for (size_t j = 0; j < result.size(); j++) {
@@ -185,13 +241,20 @@ int main(int argc, char* argv[])
     {
         cout << "Exhaustive Search" << endl;
 
-        ExactSearcher exact;
-
+        
         for (size_t i = 0; i < queries.size(); i++) 
         {
+            //We create a new ExactSearcher for every query so as to not affect the results in
+            //case of reusing the same item
+            ExactSearcher exact;
+            
             // store query vector and distances from it and every other entry of database
             exact.store(queries[i].getImageVector(), database);
             vector<SearchResult> result = exact.search();
+
+            //Adds the result to the all results vector for the later Recall@k
+            allResults.push_back(result);
+
             cout << "Query: " << queries[i].getImageId() << endl;
             
             for (size_t j = 0; j < result.size(); j++) {
@@ -211,6 +274,10 @@ int main(int argc, char* argv[])
         for (size_t i = 0; i < queries.size(); i++)
         {
             vector<SearchResult> result = cube.search(queries[i].getImageVector(), database);
+
+            //Adds the result to the all results vector for the later Recall@k
+            allResults.push_back(result);
+            
             cout << "Query: " << queries[i].getImageId() << endl;
 
             for (size_t j = 0; j < result.size(); j++) {
@@ -225,48 +292,90 @@ int main(int argc, char* argv[])
         int clusters = kClusters;
         if(clusters == -1)
         {
-            clusters = static_cast<int>(ceil(sqrt(static_cast<double>(database.size()))));
-            
+            cerr<< "No -kclusters were given!"<< endl;
+            return ERROR;            
         }
 
         
         IVFFlatSearch ivf(clusters, nProbe, seed);
         ivf.buildIndex(database);
 
-        for(size_t i = 0; i<queries.size(); i++)
+
+        //We go through all the validation queries and passes each vector to the ivfflat along
+        //with the database. We keep the vector to calculate the average at the end of the loop
+        for(size_t i=0; i<queries.size(); i++)
         {
             vector<SearchResult> results = ivf.search(queries[i].getImageVector(), database);
 
-            cout<<"Query: " << queries[i].getImageId() << " Results: " << results.size() << endl;
-
+            allResults.push_back(results);
         }
 
     }
 
     else if(search_method == "ivfpq")
     {
-        int nProbe=5;
         int M =4;
         int nbits=2;
 
-        int clusters = static_cast<int>(ceil(sqrt(static_cast<double>(database.size()))));
+        int clusters = kClusters;
+
+        if(clusters == -1)
+        {
+            cerr<< "No -kclusters were given!"<< endl;
+            return ERROR;   
+        }
+        
 
         IVFPQSearch ivfpq(clusters, nProbe, seed, nbits, M);
         ivfpq.buildIndex(database);
 
-        for(int i = 0; i<queries.size(); i++)
+        for(size_t i = 0; i<queries.size(); i++)
         {
             vector<SearchResult> results = ivfpq.search(queries[i].getImageVector(), database);
 
+            //Adds the result to the all results vector for the later Recall@k
+            allResults.push_back(results);
+
             cout<<"Query: " <<queries[i].getImageId()<< " Results: " << results.size() << endl;
 
-            for(int j =0; j< results.size(); j++)
-            {
-                cout << " Rank: " << j+1 << ": " << results[j].image_id << " (Distance: " << results[j].distance << ")" <<endl;
-            }
         }
     }
     
+    //Creates a vector with all the relevant images for every query
+    vector<vector<string>> relevantImages;
+
+    //For every query we get the id and create the rest of the relevant image ids
+    for(size_t i=0; i<queries.size(); i++)
+    {
+        relevantImages.push_back(getHPatchesImageIds(queries[i].getImageId()));
+    }
+
+    //We must have a vector of results for every query. If a method missed a query then the sizes wont match
+    if(allResults.size() != queries.size())
+    {
+        cerr<<"Search results are missing for some queries" << endl;
+        return ERROR;
+    }
+
+    //Calculates the values for each query
+    for(size_t i=0; i<queries.size(); i++)
+    {
+        double recall5 = calcRecallK(allResults[i], relevantImages[i], 5);
+
+        double recall10 = calcRecallK(allResults[i], relevantImages[i], 10);
+
+        cout<<"Query: " << queries[i].getImageId() << " Recall@5: " << recall5 << " Recall@10: " << recall10 << endl;
+
+
+    }
+
+    //We then calculate the average of said values in all the queries
+    double meanRecall5 = calcMeanRecallK(allResults, relevantImages, 5);
+
+    double meanRecall10 = calcMeanRecallK(allResults, relevantImages, 10);
+
+    cout<< "Mean Recall@5: " << meanRecall5 << endl;
+    cout << "Mean Recall@10: " << meanRecall10 << endl;
 
     return 0;
 }
