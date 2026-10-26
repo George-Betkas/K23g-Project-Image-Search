@@ -1,15 +1,12 @@
 #ifndef HPATCHES_DATA
 #define HPATCHES_DATA
-    #include <vector>
-    #include <string>
-    #include "kmeans.h"
 
-    using namespace std;
+#include <vector>
+#include <string>
+#include "kmeans.h"
+#include <opencv2/opencv.hpp>
 
-
-    vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed);
-
-    vector<Desc> GetImageDescriptors(string imgPath);
-
+std::vector<Desc> GetHPatchesTrainingDescriptors(const std::string& root, int S, int seed);
+std::vector<Desc> GetImageDescriptors(const std::string& imgPath, cv::Ptr<cv::SIFT>& sift);
 
 #endif

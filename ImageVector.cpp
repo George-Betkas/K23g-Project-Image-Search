@@ -1,23 +1,55 @@
 #include "ImageVector.h"
 
-vector<double> CreateImageVector(const vector<Desc>& imgDesc, const vector<Desc>& centroids)
+using namespace std;
+
+//Constructor of each image
+Image::Image(std::string id, std::string ds, std::string k) : image_id(id)
 {
-    //ena histogram gia kathe cluster
+    type.dataset = ds;
+    type.kind = k;
+}
+
+//Implementation of getters
+
+string Image::getImageId() const
+{
+    return image_id;
+}
+
+vector<double> Image::getImageVector() const
+{
+    return image_vector;
+}
+
+string Image::getDataset() const
+{
+    return type.dataset;
+}
+
+string Image::getKind() const
+{
+    return type.kind;
+}
+
+void Image::CreateImageVector(const std::vector<Desc>& imgDesc, const std::vector<Desc>& centroids)
+{
+    // initialization of the histogram with zeros
     vector<double> histogram(centroids.size(), 0.0);
 
-
+    // return  initialized histogram in case we dont have descriptors or centroids
     if(imgDesc.empty() || centroids.empty())
     {
-        return histogram;
+        image_vector = histogram;
+        return;
     }
 
-    //Παει σε ολα τα descriptors kai κοιταει τα υπολοιπα κεντρα για την αποσταση απο το κοντινοτερο
-    for(int i = 0; i<imgDesc.size(); i++)
+    // parse descriptors and find the closest centroid for each one
+    for(size_t i = 0; i<imgDesc.size(); i++)
     {
         int closest = 0;
         const Desc descriptor = imgDesc[i];
 
-        for(int c=1; c<centroids.size(); c++)
+        for(size_t c=1; c<centroids.size(); c++)
         {
             if(distance(descriptor,centroids[c])<distance(descriptor, centroids[closest]))
             {
@@ -25,20 +57,18 @@ vector<double> CreateImageVector(const vector<Desc>& imgDesc, const vector<Desc>
 
             }
         }
-
+        //update histogram for each closest centroid that you find
         histogram[closest]++;
 
 
     }
 
     double totalDesc = static_cast<double>(imgDesc.size());
-
-    for(int i=0; i< histogram.size(); i++)
+    // apply the formula to normalize the histogram, creating the final image vector
+    for(size_t i=0; i< histogram.size(); i++)
     {
         histogram[i] /= totalDesc;
     }
-
-    return histogram;
-
-    
+    // assign it to the image vector
+    image_vector = histogram;
 }

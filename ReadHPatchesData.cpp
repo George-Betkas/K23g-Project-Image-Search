@@ -3,29 +3,36 @@
 #include "ReadSplitData.h"
 #include "StoreSplitData.h"
 #include "kmeans.h"
-#include <opencv2/opencv.hpp>
+#include "kmeans.h"
+#include <filesystem>
+#include "ImageVector.h"
+#include <random>
+#include <numeric>
+#include <algorithm>
 #include <filesystem>
 
 #include <random>
 #include <numeric>
 #include <algorithm>
 
+// for convenience
 using namespace std;
 using namespace cv;
 namespace fs = filesystem;
 
-
+// function to extract SIFT descriptors from the HPatches training set
 vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed)
 {
     vector<Desc> points;
     if(S<=0) return points;
 
     mt19937 gen(seed);
-
+    Ptr<SIFT> sift = SIFT::create();
     for(int i=0; i<GetSplitSize(); i++)
     {
         Sequence seq = GetSplitSequence(i);
-
+        
+        // find only the training images
         if(seq.GetSubset()!= "train")
         {
             continue;
@@ -53,8 +60,8 @@ vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed)
 
         for(const fs::path& imgPath : imgPaths)
         {
-
-            vector<Desc> imgDescs = GetImageDescriptors(imgPath.string());
+            Image img(seq.GetName(), "HPatches", "train");
+            vector<Desc> imgDescs = GetImageDescriptors(imgPath.string(), sift);
 
             //Shuffles the indices to get up to S random descriptors per image.
             vector<int> indices(imgDescs.size());
@@ -72,17 +79,16 @@ vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed)
     return points;
 }
 
-
-vector<Desc> GetImageDescriptors(string imgPath)
+// function to extract SIFT descriptors from a single image
+vector<Desc> GetImageDescriptors(const string& imgPath, Ptr<SIFT>& sift)
 {
-    Ptr<SIFT> sift = SIFT::create();
     Mat img = imread(imgPath, IMREAD_GRAYSCALE);
     vector<Desc> res;
 
     if(img.empty())
     {
         cout << "Could not Open:" << imgPath << endl;
-        return res;//αδειο vector??
+        return res;
 
     }
 
@@ -92,10 +98,11 @@ vector<Desc> GetImageDescriptors(string imgPath)
     sift->detectAndCompute(img, noArray(), keyPoints, descriptors);
 
 
-    //βαζει ολα τα descriptors σε vector
+    // puts all descriptors into a vector of Desc struct
     for(int r=0; r<descriptors.rows; r++)
     {
         Desc descriptor;
+        descriptor.values.reserve(descriptors.cols);
         for(int c=0; c<descriptors.cols; c++)
         {
             descriptor.values.push_back(descriptors.at<float>(r,c));
@@ -106,4 +113,3 @@ vector<Desc> GetImageDescriptors(string imgPath)
 
     return res;
 }
-
