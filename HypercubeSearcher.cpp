@@ -1,5 +1,6 @@
 #include "HypercubeSearcher.h"
 #include <algorithm>
+#include <cmath>
 
 using namespace std;
 
@@ -23,7 +24,7 @@ HyperCubeSearcher::HyperCubeSearcher(int d, int kproj, double w, int M, int prob
     // allocate the necessary space for the data structures
     hash_funcs.resize(kproj);
     f_map.resize(kproj);
-    int total_buckets = 1 << kproj; // based on theory 2^kproj
+    total_buckets = 1 << kproj; // based on theory 2^kproj
     hash_table.resize(total_buckets);
     for (int j = 0; j < kproj; ++j) {
         HashFunction hf;
@@ -72,7 +73,7 @@ int HyperCubeSearcher::computeVertex(const std::vector<double>& v){
 void HyperCubeSearcher::buildIndex(const std::vector<Image>& images){
     size_t n = images.size();
     for (size_t i = 0; i < n; i++){
-        vector<double> image_vec = images[i].getImageVector();
+        const vector<double>& image_vec = images[i].getImageVector();
         int vertex = computeVertex(image_vec);
         hash_table[vertex].push_back(i);
     }
@@ -119,7 +120,7 @@ vector<SearchResult> HyperCubeSearcher::search(const vector<double>& query_vecto
             probes_checked++; // check another bucket
             // check every image as long as we are in limits, compute euclidean distance with our image and then save it in vector result
             for (auto j = hash_table[*i].begin(); j != hash_table[*i].end() && images_checked < M; j++){        
-                vector<double> entry_vector = images[*j].getImageVector();
+                const vector<double>& entry_vector = images[*j].getImageVector();
                 double dist = euclidean_distance(query_vector, entry_vector);
                 results.push_back({images[*j].getImageId(), dist});
                 images_checked++; // update checked entries

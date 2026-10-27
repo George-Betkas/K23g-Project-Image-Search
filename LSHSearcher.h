@@ -2,7 +2,6 @@
 #define LSH_SEARCHER_H
 
 #include <vector>
-#include <string>
 #include "ImageVector.h"
 
 // for the projection function

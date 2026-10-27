@@ -1,4 +1,6 @@
-#include <iostream>
+#ifndef HYPERCUBE_SEARCHER_H
+#define HYPERCUBE_SEARCHER_H
+
 #include <vector>
 #include <unordered_map>
 #include "ImageVector.h"
@@ -33,6 +35,8 @@ class HyperCubeSearcher{
         std::vector<std::unordered_map<long long, int>> f_map;
         HashTable hash_table;
         int computeVertex(const std::vector<double>& v);
+        // get nearby neighbors based on the hamming distance
+        void getHammingNeighbors(int query_vertex, int start, int hum, int kproj, std::vector<int>&neighbors);
     public:
         //constructor
         HyperCubeSearcher(int d, int kproj, double w, int M, int probes, int seed);
@@ -40,6 +44,5 @@ class HyperCubeSearcher{
         void buildIndex(const std::vector<Image>& images);
         // search and return the 10 closest images
         std::vector<SearchResult> search(const std::vector<double>& query_vector, const std::vector<Image>& images);
-        // get nearby neighbors based on the hamming distance
-        void getHammingNeighbors(int query_vertex, int start, int hum, int kproj, std::vector<int>&neighbors);
 };
+#endif

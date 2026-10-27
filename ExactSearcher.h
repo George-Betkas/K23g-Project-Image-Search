@@ -3,9 +3,6 @@
 
 #include <vector>
 #include <string>
-#include <unordered_map>
-#include <random>
-#include <cstdint>
 #include "ImageVector.h"
 
 class ExactSearcher {

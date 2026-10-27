@@ -15,6 +15,8 @@ static double euclidean_distance(const vector<double>& v1, const vector<double>&
 }
 
 void ExactSearcher::store(const vector<double>& query_vector, const vector<Image>& images) {
+    entries.clear();
+    entries.reserve(images.size());
     for (auto i = images.begin(); i != images.end(); i++) {
         // get the image name as well as vector to compute distance and save those in our vector
         const string& image_id = i->getImageId();
