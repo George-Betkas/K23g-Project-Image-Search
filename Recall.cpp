@@ -4,7 +4,7 @@
 
 using namespace std;
 
-double calcRecallK(const vector<SearchResult>& results, const vector<string>& imageIds, size_t k)
+double RecallK(const vector<SearchResult>& results, const vector<string>& imageIds, size_t k)
 {
     //If there are no relevant image ids then we return 0.0, as we cannot divide with zero
     if(imageIds.empty())
@@ -37,7 +37,7 @@ double calcRecallK(const vector<SearchResult>& results, const vector<string>& im
 }
 
 //
-double calcMeanRecallK(const vector<vector<SearchResult>>& allResults, const vector<vector<string>>& imageIds, size_t k)
+double MeanRecallK(const vector<vector<SearchResult>>& allResults, const vector<vector<string>>& imageIds, size_t k)
 {
 
     //We cannot compute the Recall if there are no queries or the results and the relevant images do not have an equal size
@@ -51,7 +51,7 @@ double calcMeanRecallK(const vector<vector<SearchResult>>& allResults, const vec
     //for every query we have, we compute the Recall@k and add it's result to the sum
     for(size_t i=0; i<allResults.size(); i++)
     {
-        recallSum += calcRecallK(allResults[i], imageIds[i], k);
+        recallSum += RecallK(allResults[i], imageIds[i], k);
     }
 
     return recallSum / allResults.size();
@@ -89,3 +89,53 @@ vector<string> getHPatchesImageIds(const string& queryImageId)
 
 }
 
+
+
+double APK(const vector<SearchResult>& results, const vector<string>& imageIds, size_t k)
+{
+    if(imageIds.empty())
+    {
+        return 0.0;
+    }
+
+    size_t pendingResults = min(k, results.size());
+    size_t found = 0;
+    double sum = 0;
+
+    for(size_t i = 0; i < pendingResults; i++)
+    {
+        for(const string& id : imageIds)
+        {
+            if(results[i].image_id == id)
+            {
+                found++;
+    
+                sum += static_cast<double>(found) / (i+1);
+    
+                break;
+            }
+        }
+    }
+
+    return sum / imageIds.size();
+}
+
+
+double MeanAPK(const vector<vector<SearchResult>>& allResults, const vector<vector<string>>& imageIds, size_t k)
+{
+    if(allResults.empty() || allResults.size() != imageIds.size())
+    {
+        return 0.0;
+    }
+
+    double sum = 0;
+
+    for(size_t i = 0; i< allResults.size(); i++)
+    {
+        sum += APK(allResults[i], imageIds[i], k);
+    }
+
+    return sum / allResults.size();
+
+
+}

@@ -20,6 +20,7 @@
 #include "LSHSearcher.h"
 #include "IVFPQ.h"
 #include "Recall.h"
+#include <chrono>
 
 
 #define ERROR -1
@@ -213,6 +214,8 @@ int main(int argc, char* argv[])
     //We have a table for every result of a query
     vector<vector<SearchResult>> allResults;
 
+    vector<double> searchTime;
+
     //Run LSH Search algorithm
     if (search_method == "lsh") 
     {
@@ -222,11 +225,21 @@ int main(int argc, char* argv[])
         lsh.buildIndex(database); 
         // for each query, search the top 10 closest images from the database
         for (size_t i = 0; i < queries.size(); i++) 
-        {
-            vector<SearchResult> result = lsh.search(queries[i].getImageVector(), database);
+        {   
+            //We get the query vector before the timer starts
+            vector<double> queryVector = queries[i].getImageVector();
 
+            //timestamp
+            auto start = chrono::steady_clock::now();
+
+            vector<SearchResult> result = lsh.search(queryVector, database);
+
+            //timestamp
+            auto end = chrono::steady_clock::now();
+            double elapsedTime = chrono::duration<double, milli> (end-start).count();
             //Adds the result to the all results vector for the later Recall@k
             allResults.push_back(result);
+            searchTime.push_back(elapsedTime);
 
             cout << "Query: " << queries[i].getImageId() << endl;
 
@@ -248,12 +261,25 @@ int main(int argc, char* argv[])
             //case of reusing the same item
             ExactSearcher exact;
             
+            //We get the query vector before the timer starts
+            vector<double> queryVector = queries[i].getImageVector();
+
+            //timestamp
+            auto start = chrono::steady_clock::now();
+            
             // store query vector and distances from it and every other entry of database
-            exact.store(queries[i].getImageVector(), database);
+            exact.store(queryVector, database);
+            
             vector<SearchResult> result = exact.search();
+
+            //timestamp
+            auto end = chrono::steady_clock::now();
+            double elapsedTime = chrono::duration<double, milli> (end-start).count();
+
 
             //Adds the result to the all results vector for the later Recall@k
             allResults.push_back(result);
+            searchTime.push_back(elapsedTime);
 
             cout << "Query: " << queries[i].getImageId() << endl;
             
@@ -273,10 +299,23 @@ int main(int argc, char* argv[])
 
         for (size_t i = 0; i < queries.size(); i++)
         {
-            vector<SearchResult> result = cube.search(queries[i].getImageVector(), database);
+            //We get the query vector before the timer starts
+            vector<double> queryVector = queries[i].getImageVector();
+
+            //timestamp
+            auto start = chrono::steady_clock::now();
+
+            vector<SearchResult> result = cube.search(queryVector, database);
+
+            //timestamp
+            auto end = chrono::steady_clock::now();
+            double elapsedTime = chrono::duration<double, milli> (end-start).count();
+
 
             //Adds the result to the all results vector for the later Recall@k
             allResults.push_back(result);
+            searchTime.push_back(elapsedTime);
+
             
             cout << "Query: " << queries[i].getImageId() << endl;
 
@@ -305,9 +344,21 @@ int main(int argc, char* argv[])
         //with the database. We keep the vector to calculate the average at the end of the loop
         for(size_t i=0; i<queries.size(); i++)
         {
-            vector<SearchResult> results = ivf.search(queries[i].getImageVector(), database);
+            //We get the query vector before the timer starts
+            vector<double> queryVector = queries[i].getImageVector();
+
+            //timestamp
+            auto start = chrono::steady_clock::now();
+
+            vector<SearchResult> results = ivf.search(queryVector, database);
+
+            //timestamp
+            auto end = chrono::steady_clock::now();
+            double elapsedTime = chrono::duration<double, milli> (end-start).count();
 
             allResults.push_back(results);
+            searchTime.push_back(elapsedTime);
+
         }
 
     }
@@ -331,10 +382,21 @@ int main(int argc, char* argv[])
 
         for(size_t i = 0; i<queries.size(); i++)
         {
-            vector<SearchResult> results = ivfpq.search(queries[i].getImageVector(), database);
+            //We get the query vector before the timer starts
+            vector<double> queryVector = queries[i].getImageVector();
+
+            //timestamp
+            auto start = chrono::steady_clock::now();
+
+            vector<SearchResult> results = ivfpq.search(queryVector, database);
+
+            //timestamp
+            auto end = chrono::steady_clock::now();
+            double elapsedTime = chrono::duration<double, milli> (end-start).count();
 
             //Adds the result to the all results vector for the later Recall@k
             allResults.push_back(results);
+            searchTime.push_back(elapsedTime);
 
             cout<<"Query: " <<queries[i].getImageId()<< " Results: " << results.size() << endl;
 
@@ -360,22 +422,42 @@ int main(int argc, char* argv[])
     //Calculates the values for each query
     for(size_t i=0; i<queries.size(); i++)
     {
-        double recall5 = calcRecallK(allResults[i], relevantImages[i], 5);
+        double recall5 = RecallK(allResults[i], relevantImages[i], 5);
 
-        double recall10 = calcRecallK(allResults[i], relevantImages[i], 10);
+        double recall10 = RecallK(allResults[i], relevantImages[i], 10);
 
-        cout<<"Query: " << queries[i].getImageId() << " Recall@5: " << recall5 << " Recall@10: " << recall10 << endl;
+        double ap10 = APK(allResults[i], relevantImages[i], 10);
+
+        cout<<"Query: " << queries[i].getImageId() << " Recall@5: " << recall5 << " Recall@10: " << recall10 << " AP@10: " << ap10 << endl;
 
 
     }
 
     //We then calculate the average of said values in all the queries
-    double meanRecall5 = calcMeanRecallK(allResults, relevantImages, 5);
+    double meanRecall5 = MeanRecallK(allResults, relevantImages, 5);
 
-    double meanRecall10 = calcMeanRecallK(allResults, relevantImages, 10);
+    double meanRecall10 = MeanRecallK(allResults, relevantImages, 10);
+
+    double meanAP10 = MeanAPK(allResults, relevantImages, 10);
+
+    double totalTime = 0.0;
+
+    for(double time : searchTime)
+    {
+        totalTime += time;
+    }
+
+    double meanSearchTime = 0.0;
+
+    if(!searchTime.empty())
+    {
+        meanSearchTime = totalTime / searchTime.size();
+    }
 
     cout<< "Mean Recall@5: " << meanRecall5 << endl;
     cout << "Mean Recall@10: " << meanRecall10 << endl;
+    cout << "mAP@10: " << meanAP10 << endl;
+    cout << "Average search time per query: " << meanSearchTime << " ms." << endl;
 
     return 0;
 }
