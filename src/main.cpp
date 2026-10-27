@@ -128,9 +128,9 @@ int main(int argc, char* argv[])
 
     // Get random S SHIFT descriptors from training set of HPatches
     mt19937 gen(seed);
-    cv::Ptr<SIFT> sift = SIFT::create();
+    cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
     cout << "Get SIFT descriptors from training set HPatches" << endl;
-    vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, seed, sift);
+    vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
 
     cout << "Train Kmeans with  K=" << vocab << endl;
     // find the kmeans and their centroids
@@ -145,8 +145,6 @@ int main(int argc, char* argv[])
     vector<Image> queries;
 
     cout << "Create the database and queries from this set: " << given_set << endl;
-    cv::Ptr<cv::SIFT> sift = cv::SIFT::create(); 
-
     for (int i=0; i<GetSplitSize(); i++)
     {
         Sequence seq = GetSplitSequence(i);
@@ -217,12 +215,11 @@ int main(int argc, char* argv[])
     vector<vector<SearchResult>> allResults;
 
     vector<double> searchTime;
-
+    vector<SearchResult> results;
+    results.reserve(10);
     //Run LSH Search algorithm
     if (search_method == "lsh") 
     {
-        cout << "LSH Search" << endl;
-
         LSHSearcher lsh(K, L, w, seed, vocab);
         lsh.buildIndex(database); 
         // for each query, search the top 10 closest images from the database
@@ -234,29 +231,19 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            vector<SearchResult> result = lsh.search(queryVector, database);
+            results = lsh.search(queryVector, database);
 
             //timestamp
             auto end = chrono::steady_clock::now();
             double elapsedTime = chrono::duration<double, milli> (end-start).count();
             //Adds the result to the all results vector for the later Recall@k
-            allResults.push_back(result);
+            allResults.push_back(results);
             searchTime.push_back(elapsedTime);
-
-            cout << "Query: " << queries[i].getImageId() << endl;
-
-            for (size_t j = 0; j < result.size(); j++) {
-                cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
-            }
-            cout << endl;
         }
     }
     // Run Exact Search Algorithm
     else if (search_method == "exact") 
-    {
-        cout << "Exhaustive Search" << endl;
-
-        
+    {   
         for (size_t i = 0; i < queries.size(); i++) 
         {
             //We create a new ExactSearcher for every query so as to not affect the results in
@@ -272,7 +259,7 @@ int main(int argc, char* argv[])
             // store query vector and distances from it and every other entry of database
             exact.store(queryVector, database);
             
-            vector<SearchResult> result = exact.search();
+            results = exact.search();
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -280,22 +267,13 @@ int main(int argc, char* argv[])
 
 
             //Adds the result to the all results vector for the later Recall@k
-            allResults.push_back(result);
+            allResults.push_back(results);
             searchTime.push_back(elapsedTime);
-
-            cout << "Query: " << queries[i].getImageId() << endl;
-            
-            for (size_t j = 0; j < result.size(); j++) {
-                 cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
-            }
-            cout << endl;
         }
     }
     // Run Hypercube Search algorithm
     else if (search_method == "hypercube")
     {
-        cout << "Hypercube Search" << endl;
-
         HyperCubeSearcher cube(vocab, kproj, w, M, probes, seed);
         cube.buildIndex(database);
 
@@ -307,7 +285,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            vector<SearchResult> result = cube.search(queryVector, database);
+            results = cube.search(queryVector, database);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -315,16 +293,8 @@ int main(int argc, char* argv[])
 
 
             //Adds the result to the all results vector for the later Recall@k
-            allResults.push_back(result);
+            allResults.push_back(results);
             searchTime.push_back(elapsedTime);
-
-            
-            cout << "Query: " << queries[i].getImageId() << endl;
-
-            for (size_t j = 0; j < result.size(); j++) {
-                cout << " Rank: " << (j + 1) << ": " << result[j].image_id << " (Distance: " << result[j].distance << ")" << endl;
-            }
-            cout << endl;
         }
     }
     //Run IVFFlat algorithm
@@ -352,7 +322,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            vector<SearchResult> results = ivf.search(queryVector, database);
+            results = ivf.search(queryVector, database);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -360,7 +330,6 @@ int main(int argc, char* argv[])
 
             allResults.push_back(results);
             searchTime.push_back(elapsedTime);
-
         }
 
     }
@@ -390,7 +359,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            vector<SearchResult> results = ivfpq.search(queryVector, database);
+            results = ivfpq.search(queryVector, database);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -399,9 +368,6 @@ int main(int argc, char* argv[])
             //Adds the result to the all results vector for the later Recall@k
             allResults.push_back(results);
             searchTime.push_back(elapsedTime);
-
-            cout<<"Query: " <<queries[i].getImageId()<< " Results: " << results.size() << endl;
-
         }
     }
     
@@ -420,19 +386,30 @@ int main(int argc, char* argv[])
         cerr<<"Search results are missing for some queries" << endl;
         return ERROR;
     }
-
+    ofstream outFile(outputFile);
+    if (!outFile.is_open()) {
+        cerr << "Could not open output file: " << outputFile << std::endl;
+        return ERROR;
+    }
+    outFile << search_method << "\n\n";
     //Calculates the values for each query
     for(size_t i=0; i<queries.size(); i++)
     {
+        outFile << "Query: " << queries[i].getImageId() << "\n";
+
         double recall5 = RecallK(allResults[i], relevantImages[i], 5);
 
         double recall10 = RecallK(allResults[i], relevantImages[i], 10);
 
         double ap10 = APK(allResults[i], relevantImages[i], 10);
 
-        cout<<"Query: " << queries[i].getImageId() << " Recall@5: " << recall5 << " Recall@10: " << recall10 << " AP@10: " << ap10 << endl;
-
-
+        for (size_t j = 0; j < allResults[i].size(); j++)
+        {
+            outFile << "Rank-" << (j + 1) << ": " << allResults[i][j].image_id << "\n";
+        }
+        outFile << "Recall@5: " << recall5 << "\n";
+        outFile << "Recall@10: " << recall10 << "\n";
+        outFile << "AP@10: " << ap10 << "\n\n";
     }
 
     //We then calculate the average of said values in all the queries
@@ -454,12 +431,11 @@ int main(int argc, char* argv[])
     if(!searchTime.empty())
     {
         meanSearchTime = totalTime / searchTime.size();
-    }
+    }   
 
-    cout<< "Mean Recall@5: " << meanRecall5 << endl;
-    cout << "Mean Recall@10: " << meanRecall10 << endl;
-    cout << "mAP@10: " << meanAP10 << endl;
-    cout << "Average search time per query: " << meanSearchTime << " ms." << endl;
-
+    outFile << "Mean Recall@5: " << meanRecall5 << "\n";
+    outFile << "Mean Recall@10: " << meanRecall10 << "\n";
+    outFile << "mAP@10: " << meanAP10 << "\n";
+    outFile << "Average query time: " << meanSearchTime << "\n";
     return 0;
 }
