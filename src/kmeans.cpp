@@ -32,26 +32,21 @@ vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
     int firstIndex = firstDist(gen);
     centroids.push_back(Descs[firstIndex]);
 
+    vector<double> distances(Descs.size(), numeric_limits<double>::max());
+
     //Adds the remaining centroids using weighted random choices
     while(centroids.size() < static_cast<size_t>(K))
     {
-        vector<double> distances(Descs.size());
 
         //Find each desc distance to nearest centroid
         for(size_t i=0; i<Descs.size(); i++)
         {
-            double minDist = distance(Descs[i],centroids[0]);
+            double dist = distance(Descs[i], centroids.back());
 
-            for(size_t j=0; j<centroids.size(); j++)
+            if(dist < distances[i])
             {
-                double dist = distance(Descs[i], centroids[j]);
-
-                if(dist<minDist)
-                {
-                    minDist = dist;
-                }
+                distances[i] = dist;
             }
-            distances[i] = minDist;
         
         }
 
@@ -83,7 +78,6 @@ vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
 
     return centroids;
 }
-
 
 KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
 {

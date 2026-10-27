@@ -14,11 +14,9 @@
 #include "../include/IVFFlat.h"
 #include <cmath>
 #include "../include/ExactSearcher.h"
-#include "../include/LSHSearcher.h"
 #include "../include/IVFPQ.h"
 #include "../include/HypercubeSearcher.h"
 #include "../include/LSHSearcher.h"
-#include "../include/IVFPQ.h"
 #include "../include/Recall.h"
 #include <chrono>
 
@@ -33,7 +31,7 @@ int main(int argc, char* argv[])
 {
     string hpFile, mirFile, splitFile, given_set, outputFile;
     int vocab = 0, S = 500,  seed = 0, D=1000, kClusters = -1, nProbe = 5;
-    int kproj =0, M=0, probes =0;
+    int kproj =10, M=500, probes = 10, pqM = 16, nbits = 8;
     // variables necessary for the methods (and their default values)
     string search_method = "";
     int L = 5;
@@ -105,6 +103,7 @@ int main(int argc, char* argv[])
         }
         else if (arg == "-M") {
             M = atoi(argv[++i]);
+            pqM = M;
         }
         else if (arg == "-probes") {
             probes = atoi(argv[++i]);
@@ -115,8 +114,12 @@ int main(int argc, char* argv[])
         else if (arg == "-nprobe") {
             nProbe = atoi(argv[++i]);
         }
+        else if (arg == "-nbits") {
+            nbits = atoi(argv[++i]);
+        }
         else {
-            continue; // for now
+            cerr << "Unknown argument: " << arg << endl;
+            return ERROR;
         }
     }
     // read data from split file
@@ -336,8 +339,6 @@ int main(int argc, char* argv[])
 
     else if(search_method == "ivfpq")
     {
-        int M =4;
-        int nbits=2;
 
         int clusters = kClusters;
 
@@ -348,7 +349,7 @@ int main(int argc, char* argv[])
         }
         
 
-        IVFPQSearch ivfpq(clusters, nProbe, seed, nbits, M);
+        IVFPQSearch ivfpq(clusters, nProbe, seed, nbits, pqM);
         ivfpq.buildIndex(database);
 
         for(size_t i = 0; i<queries.size(); i++)
