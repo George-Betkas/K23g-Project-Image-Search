@@ -295,26 +295,12 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
         }
     }
 
-    //Sort the selected images by distance
-    for(size_t i=0; i<results.size();i++)
-    {
-        for(size_t j=i+1; j<results.size(); j++)
-        {
-            if(results[i].distance > results[j].distance)
-            {
-                SearchResult temp = results[i];
-                results[i] = results[j];
-                results[j] = temp;
-            }
-        }
-    }
-
-    //Keep only the top 10 results
-    if(results.size() > 10)
-    {
-        results.resize(10);
-    }
-
+    // Sort the entries based on distance and keep only the top 10 closest images
+    size_t limit = min(results.size(), 10UL);
+    // use partial sort for sorting only the top 10 closest images
+    partial_sort(results.begin(), results.begin() + limit, results.end());
+    // keep only the top 10 closest images and discard the rest
+    results.resize(limit);
     return results;
 
 }
