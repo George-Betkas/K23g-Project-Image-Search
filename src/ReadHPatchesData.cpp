@@ -1,17 +1,9 @@
-#include <iostream>
 #include "../include/ReadHPatchesData.h"
 #include "../include/ReadSplitData.h"
 #include "../include/StoreSplitData.h"
-#include "../include/kmeans.h"
-#include "../include/kmeans.h"
-#include <filesystem>
 #include "../include/ImageVector.h"
-#include <random>
-#include <numeric>
-#include <algorithm>
+#include <iostream>
 #include <filesystem>
-
-#include <random>
 #include <numeric>
 #include <algorithm>
 
@@ -21,7 +13,7 @@ using namespace cv;
 namespace fs = filesystem;
 
 // function to extract SIFT descriptors from the HPatches training set
-vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, int seed, Ptr<SIFT>& sift)
+vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>& sift, std::mt19937& gen)
 {
     vector<Desc> points;
     if(S<=0) return points;
