@@ -393,6 +393,21 @@ int main(int argc, char* argv[])
         return ERROR;
     }
     outFile << search_method << "\n\n";
+
+    //Metric sums and counts for illumination sequences
+    double i_Recall5_sum = 0.0;
+    double i_Recall10_sum = 0.0;
+    double i_AP10_sum = 0.0;
+    double i_timeSum = 0.0;
+    size_t i_count = 0;
+
+    //Metric sums and counts for viewpoint sequences
+    double v_Recall5_sum = 0.0;
+    double v_Recall10_sum = 0.0;
+    double v_AP10_sum = 0.0;
+    double v_timeSum = 0.0;
+    size_t v_count = 0;
+
     //Calculates the values for each query
     for(size_t i=0; i<queries.size(); i++)
     {
@@ -404,6 +419,27 @@ int main(int argc, char* argv[])
 
         double ap10 = APK(allResults[i], relevantImages[i], 10);
 
+        //id the category from the query's sequence name
+        string queryId = queries[i].getImageId();
+
+        if(queryId.substr(0, 2) == "i_")
+        {
+            i_Recall5_sum += recall5;
+            i_Recall10_sum += recall10;
+            i_AP10_sum += ap10;
+            i_timeSum += searchTime[i];
+            i_count++;
+        }
+        else if(queryId.substr(0, 2) == "v_")
+        {
+            v_Recall5_sum += recall5;
+            v_Recall10_sum += recall10;
+            v_AP10_sum += ap10;
+            v_timeSum += searchTime[i];
+            v_count++;
+        }
+
+
         for (size_t j = 0; j < allResults[i].size(); j++)
         {
             outFile << "Rank-" << (j + 1) << ": " << allResults[i][j].image_id << "\n";
@@ -411,32 +447,59 @@ int main(int argc, char* argv[])
         outFile << "Recall@5: " << recall5 << "\n";
         outFile << "Recall@10: " << recall10 << "\n";
         outFile << "AP@10: " << ap10 << "\n\n";
+        
+        
     }
-
+    
     //We then calculate the average of said values in all the queries
     double meanRecall5 = MeanRecallK(allResults, relevantImages, 5);
-
+    
     double meanRecall10 = MeanRecallK(allResults, relevantImages, 10);
-
+    
     double meanAP10 = MeanAPK(allResults, relevantImages, 10);
-
+    
     double totalTime = 0.0;
-
+    
     for(double time : searchTime)
     {
         totalTime += time;
     }
-
+    
     double meanSearchTime = 0.0;
-
+    
     if(!searchTime.empty())
     {
         meanSearchTime = totalTime / searchTime.size();
     }   
-
+    
+    outFile << "\nOverall\n";
     outFile << "Mean Recall@5: " << meanRecall5 << "\n";
     outFile << "Mean Recall@10: " << meanRecall10 << "\n";
     outFile << "mAP@10: " << meanAP10 << "\n";
     outFile << "Average query time: " << meanSearchTime << "\n";
+    
+    //Write the mean stats for the illumination queries
+    if(i_count > 0)
+    {
+        outFile << "\nIllumination\n";
+        outFile << "Queries: " << i_count << "\n";
+        outFile << "Mean Recall@5: " << i_Recall5_sum / i_count << "\n";
+        outFile << "Mean Recall@10: " << i_Recall10_sum / i_count << "\n";
+        outFile << "mAP@10: " << i_AP10_sum / i_count << "\n";
+        outFile << "Average query time: " << i_timeSum / i_count << "\n";
+    }
+
+    //Write the mean stats for the viewpoint queries
+    if(i_count > 0)
+    {
+        outFile << "\nViewpoint\n";
+        outFile << "Queries: " << v_count << "\n";
+        outFile << "Mean Recall@5: " << v_Recall5_sum / v_count << "\n";
+        outFile << "Mean Recall@10: " << v_Recall10_sum / v_count << "\n";
+        outFile << "mAP@10: " << v_AP10_sum / v_count << "\n";
+        outFile << "Average query time: " << v_timeSum / v_count << "\n";
+    }
+    
+    
     return 0;
 }
