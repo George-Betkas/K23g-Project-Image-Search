@@ -130,18 +130,39 @@ int main(int argc, char* argv[])
 
 
     // Get random S SHIFT descriptors from training set of HPatches
+    // Define a cache filename based on vocabulary size, S, and seed
+    string centroidFile= "centroids_v" + to_string(vocab) + "_S" + to_string(S) + "_seed" + to_string(seed) + ".txt";
+    vector<Desc> centroids;
+    // if there is already a file load it in our vector
+    if (exists(centroidFile))
+    {
+        cout << "Loading cached centroids from " << centroidFile << endl;
+        if (!LoadCentroids(centroidFile, centroids))
+        {
+            cerr << "Failed to load centroids from cache. " << "Training from scratch." << endl;
+        }
+    }
+
     mt19937 gen(seed);
     cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
-    cout << "Get SIFT descriptors from training set HPatches" << endl;
-    vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
+    if (centroids.empty())
+    {
+        // Get random S SIFT descriptors from training set of HPatches
+        cout << "Get SIFT descriptors from training set HPatches" << endl;
+        vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
 
-    cout << "Train Kmeans with  K=" << vocab << endl;
-    // find the kmeans and their centroids
-    KResult kRes = runKMeans(trainDescs, vocab, seed);
-    vector<Desc> centroids = kRes.centroids;
-    
-    // we dont need this vector anymore as we found the K centers
-    trainDescs.clear(); 
+        cout << "Train Kmeans with K=" << vocab << endl;
+        KResult kRes = runKMeans(trainDescs, vocab, seed);
+        centroids = kRes.centroids;
+
+        // Save trained centroids so we never have to retrain for this vocab/S/seed combination
+        cout << "Saving centroids to " << centroidFile << "..." << endl;
+        SaveCentroids(centroidFile, centroids);
+    }
+    else
+    {
+        cout << "Centroids loaded successfully! Skipping K-Means training." << endl;
+    }
 
     // Creation of the database and queries
     vector<Image> database;
@@ -341,11 +362,10 @@ int main(int argc, char* argv[])
     {
 
         int clusters = kClusters;
-
         if(clusters == -1)
         {
             cerr<< "No -kclusters were given!"<< endl;
-            return ERROR;   
+            return ERROR;            
         }
         
 
@@ -481,23 +501,23 @@ int main(int argc, char* argv[])
     //Write the mean stats for the illumination queries
     if(i_count > 0)
     {
-        outFile << "\nIllumination\n";
-        outFile << "Queries: " << i_count << "\n";
-        outFile << "Mean Recall@5: " << i_Recall5_sum / i_count << "\n";
-        outFile << "Mean Recall@10: " << i_Recall10_sum / i_count << "\n";
-        outFile << "mAP@10: " << i_AP10_sum / i_count << "\n";
-        outFile << "Average query time: " << i_timeSum / i_count << "\n";
+        cout << "\nIllumination\n";
+        cout << "Queries: " << i_count << "\n";
+        cout << "Mean Recall@5: " << i_Recall5_sum / i_count << "\n";
+        cout << "Mean Recall@10: " << i_Recall10_sum / i_count << "\n";
+        cout << "mAP@10: " << i_AP10_sum / i_count << "\n";
+        cout << "Average query time: " << i_timeSum / i_count << "\n";
     }
 
     //Write the mean stats for the viewpoint queries
-    if(i_count > 0)
+    if(v_count > 0)
     {
-        outFile << "\nViewpoint\n";
-        outFile << "Queries: " << v_count << "\n";
-        outFile << "Mean Recall@5: " << v_Recall5_sum / v_count << "\n";
-        outFile << "Mean Recall@10: " << v_Recall10_sum / v_count << "\n";
-        outFile << "mAP@10: " << v_AP10_sum / v_count << "\n";
-        outFile << "Average query time: " << v_timeSum / v_count << "\n";
+        cout << "\nViewpoint\n";
+        cout << "Queries: " << v_count << "\n";
+        cout << "Mean Recall@5: " << v_Recall5_sum / v_count << "\n";
+        cout << "Mean Recall@10: " << v_Recall10_sum / v_count << "\n";
+        cout << "mAP@10: " << v_AP10_sum / v_count << "\n";
+        cout << "Average query time: " << v_timeSum / v_count << "\n";
     }
     
     
