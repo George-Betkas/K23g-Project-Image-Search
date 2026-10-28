@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <iostream>
 #include <limits>
+#include <fstream>
 
 using namespace std;
 
@@ -184,4 +185,61 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
     }
 
     return {centroids, assignments, iter};
+}
+
+// Save centroids to file format
+void SaveCentroids(const string& filename, const vector<Desc>& centroids)
+{
+    ofstream outFile(filename);
+    if (!outFile.is_open()){
+        return;
+    } 
+    outFile << centroids.size() << "\n";
+    for (size_t i = 0; i < centroids.size(); i++)
+    {
+        const auto& vals = centroids[i].values;
+        // for every centroid print size and values per line
+        outFile << vals.size();
+        for (size_t j = 0;j < vals.size();j++)
+        {
+            outFile << " " << vals[j];
+        }
+        outFile << "\n"; //change line
+    }
+}
+
+// Read centroids from file
+bool LoadCentroids(const string& filename, vector<Desc>& centroids)
+{
+    ifstream inFile(filename);
+    if (!inFile.is_open()){
+        return false;
+    }
+    size_t count = 0;
+    // if you couldnt read count then return false
+    if (!(inFile >> count)){ 
+        return false;
+    }
+    // reserve space for centroids
+    centroids.clear();
+    centroids.reserve(count);
+
+    // for every centroid resize it count times as per the descriptors size
+    for (size_t i = 0; i < count; i++)
+    {
+        // check the size of each centroid and resize desc as per the descriptors size
+        size_t dim = 0;
+        if (!(inFile >> dim)){ 
+            return false;
+        }
+        Desc desc;
+        desc.values.resize(dim);
+        // load into the file each descriptors values
+        for (size_t j = 0; j < dim; j++)
+        {
+            inFile >> desc.values[j];
+        }
+        centroids.push_back(desc); // store the descriptor in our vector of centroids
+    }
+    return true;
 }

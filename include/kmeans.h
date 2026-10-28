@@ -1,7 +1,7 @@
 #ifndef K_MEANS
 #define K_MEANS
     #include <vector>
-
+    #include <string>
     using namespace std;
 
     //stores one feature vector
@@ -28,4 +28,9 @@
     //Executes the k-means and returns the final clusters
     KResult runKMeans(const vector<Desc>& Descs, int K, int seed);
 
+    // function to save centroids to a file
+    void SaveCentroids(const string& filename, const vector<Desc>& centroids);
+
+    // function to read centroids from a file
+    bool LoadCentroids(const string& filename, vector<Desc>& centroids);
 #endif
