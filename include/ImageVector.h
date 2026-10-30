@@ -37,6 +37,9 @@ public:
     // creates the image vector based on the descriptors and centroids
     void CreateImageVector(const std::vector<Desc>& imgDesc, const std::vector<Desc>& centroids);
     
+    //Setter 
+    void setImageVector(const std::vector<double> vec);
+
     //Getters
     std::string getImageId() const;
     std::vector<double> getImageVector() const;

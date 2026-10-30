@@ -16,6 +16,11 @@ string Image::getImageId() const
     return image_id;
 }
 
+void Image::setImageVector(const std::vector<double> vec)
+{   
+    image_vector = vec;
+}
+
 vector<double> Image::getImageVector() const
 {
     return image_vector;
