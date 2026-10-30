@@ -90,26 +90,32 @@ vector<string> getHPatchesImageIds(const string& queryImageId)
 }
 
 
-
+//Calculates the average precision at k for a single query
 double APK(const vector<SearchResult>& results, const vector<string>& imageIds, size_t k)
 {
+    //When there are no relevant pictures we cannot proceed with the division
     if(imageIds.empty())
     {
         return 0.0;
     }
 
+    //We go through k results at most, or as many as the results are, in case of being less than k
     size_t pendingResults = min(k, results.size());
+    //Number of images found at current rank
     size_t found = 0;
+    //Sum of values at ranks with relevant images
     double sum = 0;
 
     for(size_t i = 0; i < pendingResults; i++)
     {
+        //We check whether the current result is relevant to the query
         for(const string& id : imageIds)
         {
             if(results[i].image_id == id)
             {
                 found++;
-    
+                
+                //Adds precision at this rank only for relevant results
                 sum += static_cast<double>(found) / (i+1);
     
                 break;
@@ -117,12 +123,15 @@ double APK(const vector<SearchResult>& results, const vector<string>& imageIds, 
         }
     }
 
+    
     return sum / imageIds.size();
 }
 
-
+//Calculates the average precision at k for all queries
 double MeanAPK(const vector<vector<SearchResult>>& allResults, const vector<vector<string>>& imageIds, size_t k)
 {
+
+    //Every query must have a result lit and an image list or else we cannot proceed with the div
     if(allResults.empty() || allResults.size() != imageIds.size())
     {
         return 0.0;
@@ -130,12 +139,11 @@ double MeanAPK(const vector<vector<SearchResult>>& allResults, const vector<vect
 
     double sum = 0;
 
+    //Gets AP@K for each query
     for(size_t i = 0; i< allResults.size(); i++)
     {
         sum += APK(allResults[i], imageIds[i], k);
     }
 
     return sum / allResults.size();
-
-
 }
