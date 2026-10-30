@@ -305,7 +305,7 @@ RunRecord runExperiment(
     ostringstream cmd;
     cmd << "./search"
         << " -hp data/hpatches-sequences-release/"
-        << " -mir data/mirflickr"
+        << " -mir data/mirflickr/"
         << " -split data/split.txt"
         << " -vocab " << vocab
         << " -S " << s
@@ -525,6 +525,8 @@ int main(int argc, char* argv[]) {
 
     // Δημιουργία φακέλου results/
     fs::create_directories("results");
+    fs::create_directories("results/validation");
+    fs::create_directories("results/test");
     const string csvPath = "results/summary.csv";
     const string bestParamsPath = "results/best_params.txt";
 
