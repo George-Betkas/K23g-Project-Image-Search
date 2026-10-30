@@ -1,5 +1,4 @@
 #include <iostream>
-#include <fstream>
 #include <string>
 #include <filesystem>
 #include <vector>
@@ -122,125 +121,159 @@ int main(int argc, char* argv[])
             return ERROR;
         }
     }
-    // read data from split file
-    if (ReadSplitData(splitFile) == ERROR)
-    {
-        return ERROR;
-    }
-
-
-    // Get random S SHIFT descriptors from training set of HPatches
-    // Define a cache filename based on vocabulary size, S, and seed
-    string centroidFile= "centroids_v" + to_string(vocab) + "_S" + to_string(S) + "_seed" + to_string(seed) + ".txt";
-    vector<Desc> centroids;
-    // if there is already a file load it in our vector
-    if (exists(centroidFile))
-    {
-        cout << "Loading cached centroids from " << centroidFile << endl;
-        if (!LoadCentroids(centroidFile, centroids))
-        {
-            cerr << "Failed to load centroids from cache. " << "Training from scratch." << endl;
-        }
-    }
-
-    mt19937 gen(seed);
-    cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
-    if (centroids.empty())
-    {
-        // Get random S SIFT descriptors from training set of HPatches
-        cout << "Get SIFT descriptors from training set HPatches" << endl;
-        vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
-
-        cout << "Train Kmeans with K=" << vocab << endl;
-        KResult kRes = runKMeans(trainDescs, vocab, seed);
-        centroids = kRes.centroids;
-
-        // Save trained centroids so we never have to retrain for this vocab/S/seed combination
-        cout << "Saving centroids to " << centroidFile << "..." << endl;
-        SaveCentroids(centroidFile, centroids);
-    }
-    else
-    {
-        cout << "Centroids loaded successfully! Skipping K-Means training." << endl;
-    }
 
     // Creation of the database and queries
     vector<Image> database;
     vector<Image> queries;
 
-    cout << "Create the database and queries from this set: " << given_set << endl;
-    for (int i=0; i<GetSplitSize(); i++)
-    {
-        Sequence seq = GetSplitSequence(i);
+    // create directory if it doesnt exist already
+    fs::create_directories("data/cache");
+    //check if specific bovwcache file exists with the necessary arguments
+    string bovwCacheFile = "data/cache/bovw_" + given_set + "_v" + to_string(vocab) + "_S" + to_string(S) + "_D" + to_string(D) + "_seed" + to_string(seed) + ".txt";
 
-        if (seq.GetSubset() != given_set) {
-            continue;
+    bool loadedFromCache = false;
+    if (fs::exists(bovwCacheFile)) {
+        // if it exists then load it with the function else create it from the beginning
+        cout << "Loading cached BoVW vectors from " << bovwCacheFile << endl;
+        if (LoadBoVWCacheTxt(bovwCacheFile, queries, database)) {
+            // show the details of each file loaded
+            cout << "BoVW vectors loaded successfully! (Set: " << given_set << ", Queries: " << queries.size() << ", Database: " << database.size() << ")" << endl;
+            loadedFromCache = true;
+        } else {
+            cerr << "Failed to load BoVW cache. Recomputing from scratch" << endl;
+            // empty the vectors to start computing the cache BoVW
+            queries.clear();
+            database.clear();
         }
-        // check if we have a valid folder and file
-        fs::path seqPath = fs::path(hpFile) / seq.GetName();
-        if(!fs::exists(seqPath) || !fs::is_directory(seqPath)) continue;
-        // images that we want have the names (1 till 6)
-        for (int img_num = 1; img_num <= 6; img_num++)
+    }
+
+    // if we cant find the cache then create it from scratch
+    if (!loadedFromCache)
+    {
+        // read data from split file
+        if (ReadSplitData(splitFile) == ERROR)
         {
-            string imgName = to_string(img_num) + ".ppm";
-            fs::path imgPath = seqPath / imgName;
-            // get descriptors for these images only
-            vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
-            
-            //check for empty descriptors
-            if(descriptors.empty())
+            return ERROR;
+        }
+
+        // Define a cache filename based on vocabulary size, S, and seed
+        fs::create_directories("data/centroids");
+        string centroidFile = "data/centroids/centroids_v" + to_string(vocab) + "_S" + to_string(S) + "_seed" + to_string(seed) + ".txt";
+        vector<Desc> centroids;
+
+        // if there is already the centroid file load it in our vector
+        if (fs::exists(centroidFile))
+        {
+            cout << "Loading cached centroids from " << centroidFile << endl;
+            if (!LoadCentroids(centroidFile, centroids))
+            {
+                cerr << "Failed to load centroids from cache. Training from scratch." << endl;
+            }
+        }
+        mt19937 gen(seed);
+        cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
+        // if centroids is empty then we have to train kmeans
+        if (centroids.empty())
+        {
+            // Get random S SIFT descriptors from training set of HPatches
+            cout << "Get SIFT descriptors from training set HPatches" << endl;
+            vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
+
+            cout << "Train Kmeans with K=" << vocab << endl;
+            KResult kRes = runKMeans(trainDescs, vocab, seed);
+            centroids = kRes.centroids;
+
+            // Save trained centroids so we never have to retrain for this vocab,S,seed combination
+            cout << "Saving centroids to " << centroidFile<< endl;
+            SaveCentroids(centroidFile, centroids);
+        }
+        else
+        {
+            cout << "Centroids loaded successfully! Skipping K-Means training." << endl;
+        }
+
+        // Load images of HPatches based on the given set ("validation" ή "test")
+        cout << "Create the database and queries from this set: " << given_set << endl;
+        for (int i = 0; i < GetSplitSize(); i++)
+        {
+            Sequence seq = GetSplitSequence(i);
+
+            if (seq.GetSubset() != given_set) {
+                continue;
+            }
+            // check if we have a valid folder and file
+            fs::path seqPath = fs::path(hpFile) / seq.GetName();
+            if (!fs::exists(seqPath) || !fs::is_directory(seqPath)) continue;
+
+            // images that we want have the names (1 till 6)
+            for (int img_num = 1; img_num <= 6; img_num++)
+            {
+                string imgName = to_string(img_num) + ".ppm";
+                fs::path imgPath = seqPath / imgName;
+
+                // get descriptors for these images only
+                vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+
+                // check for empty descriptors
+                if (descriptors.empty())
+                {
+                    continue;
+                }
+                // create the image object for each of the entries that we encounter
+                string image_id = seq.GetName() + "/" + to_string(img_num);
+                Image img(image_id, "hpatches", given_set);
+
+                // store the inner image vector of each entry
+                img.CreateImageVector(descriptors, centroids);
+
+                // the first image is our query, the rest 5 are in the database
+                if (img_num == 1) {
+                    queries.push_back(img);
+                } else {
+                    database.push_back(img);
+                }
+            }
+        }
+
+        // Προσθήκη D εικόνων distractor από το mirflickr στο database
+        int validImg = 0;
+        for (int id = 1; id <= 25000 && validImg < D; id++)
+        {
+            fs::path imgPath = fs::path(mirFile) / ("im" + to_string(id) + ".jpg");
+
+            if (!fs::is_regular_file(imgPath))
             {
                 continue;
             }
-            // create the image object for each of the entries that we encounter
-            string image_id = seq.GetName() + "/" + to_string(img_num);
-            Image img(image_id, "hpatches", given_set);
-            
-            // store the inner image vector of each entry
-            img.CreateImageVector(descriptors, centroids);
 
-            // the first image is our query, the rest 5 are in the database
-            if (img_num == 1) {
-                queries.push_back(img);
-            } else {
-                database.push_back(img);
+            vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+
+            if (descriptors.empty())
+            {
+                continue;
             }
+
+            Image img(imgPath.filename().string(), "mirflickr", "distractor");
+            img.CreateImageVector(descriptors, centroids);
+            database.push_back(img);
+
+            validImg++;
         }
+
+        if (validImg == 0 && D > 0) {
+            cerr << "No mirflickr images were loaded from '" << mirFile<< " . Check your -mir path" << endl;
+        }
+
+        // Save the BoVW vectors to the cache file that we create
+        cout << "Saving BoVW vectors to " << bovwCacheFile << "..." << endl;
+        SaveBoVWCacheTxt(bovwCacheFile, queries, database, given_set);
     }
-
-
-    //Creation and addition of mirflickr distractors to our databases
-    int validImg = 0;
-
-    for(int id=1; id<=25000 && validImg < D; id++)
-    {
-        fs::path imgPath = fs::path(mirFile) / ("im" + to_string(id) + ".jpg");
-
-        if(!fs::is_regular_file(imgPath))
-        {
-            continue;
-        }
-
-        vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
-
-        if(descriptors.empty())
-        {
-            continue;
-        }
-
-        Image img(imgPath.filename().string(), "mirflickr", "distractor");
-        img.CreateImageVector(descriptors, centroids);
-        database.push_back(img);
-
-        validImg ++;
-    }
-
     //We have a table for every result of a query
     vector<vector<SearchResult>> allResults;
 
     vector<double> searchTime;
     vector<SearchResult> results;
-    results.reserve(10);
+    results.reserve(10); // maximum number of images: 10 (based on specifications)
     //Run LSH Search algorithm
     if (search_method == "lsh") 
     {
@@ -501,25 +534,24 @@ int main(int argc, char* argv[])
     //Write the mean stats for the illumination queries
     if(i_count > 0)
     {
-        cout << "\nIllumination\n";
-        cout << "Queries: " << i_count << "\n";
-        cout << "Mean Recall@5: " << i_Recall5_sum / i_count << "\n";
-        cout << "Mean Recall@10: " << i_Recall10_sum / i_count << "\n";
-        cout << "mAP@10: " << i_AP10_sum / i_count << "\n";
-        cout << "Average query time: " << i_timeSum / i_count << "\n";
+        outFile << "\nIllumination\n";
+        outFile << "Queries: " << i_count << "\n";
+        outFile << "Mean Recall@5: " << i_Recall5_sum / i_count << "\n";
+        outFile << "Mean Recall@10: " << i_Recall10_sum / i_count << "\n";
+        outFile << "mAP@10: " << i_AP10_sum / i_count << "\n";
+        outFile << "Average query time: " << i_timeSum / i_count << "\n";
     }
 
     //Write the mean stats for the viewpoint queries
     if(v_count > 0)
     {
-        cout << "\nViewpoint\n";
-        cout << "Queries: " << v_count << "\n";
-        cout << "Mean Recall@5: " << v_Recall5_sum / v_count << "\n";
-        cout << "Mean Recall@10: " << v_Recall10_sum / v_count << "\n";
-        cout << "mAP@10: " << v_AP10_sum / v_count << "\n";
-        cout << "Average query time: " << v_timeSum / v_count << "\n";
+        outFile << "\nViewpoint\n";
+        outFile << "Queries: " << v_count << "\n";
+        outFile << "Mean Recall@5: " << v_Recall5_sum / v_count << "\n";
+        outFile << "Mean Recall@10: " << v_Recall10_sum / v_count << "\n";
+        outFile << "mAP@10: " << v_AP10_sum / v_count << "\n";
+        outFile << "Average query time: " << v_timeSum / v_count << "\n";
     }
-    
-    
+
     return 0;
 }
