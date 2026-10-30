@@ -1,7 +1,6 @@
 #include "../include/ReadHPatchesData.h"
 #include "../include/ReadSplitData.h"
 #include "../include/StoreSplitData.h"
-#include "../include/ImageVector.h"
 #include <iostream>
 #include <filesystem>
 #include <numeric>
@@ -102,4 +101,99 @@ vector<Desc> GetImageDescriptors(const string& imgPath, Ptr<SIFT>& sift)
     }
 
     return res;
+}
+
+// save in a txt file the cache of the BoVW
+bool SaveBoVWCacheTxt(const string& cachePath, const vector<Image>& queries, const vector<Image>& database, const string& given_set)
+{
+    // check if file open was successful
+    ofstream out(cachePath);
+    if (!out.is_open()){
+        return false;
+    }
+    // return dimension of query's image vector
+    size_t dim = queries.empty() ? 0 : queries[0].getImageVector().size();
+    // write in file the size of both vectors and image_vector size
+    out << queries.size() << " " << database.size() << " " << dim << "\n";
+
+    // save image vectors from given set (validation or test)
+    for (auto img = queries.begin(); img != queries.end(); img++){
+        out << img->getImageId() << " hpatches " << given_set;
+
+        const auto& vec = img->getImageVector();
+        // print every image vector of this query
+        for (auto valImg = vec.begin(); valImg != vec.end(); valImg++) {
+            out << " " << *valImg;
+        }
+        out << "\n";
+    }
+
+    // Save database vectors (hp patches remainings + mirflickr distractors)
+    for (auto dbp = database.begin(); dbp != database.end(); dbp++){
+        out << dbp->getImageId() << " hpatches " << given_set;
+
+        const auto& vec = dbp->getImageVector();
+        // print every image vector of this query
+        for (auto valDbp = vec.begin(); valDbp != vec.end(); valDbp++) {
+            out << " " << *valDbp;
+        }
+        out << "\n";
+    }
+
+    return out.good(); //safety check: returns bool depending on the success of the procedure
+}
+
+
+bool LoadBoVWCacheTxt(const string& cachePath, vector<Image>& queries, vector<Image>& database)
+{
+    // check if file can be opened
+    ifstream in(cachePath);
+    if (!in.is_open()){ 
+        return false;
+    }
+    size_t qCount = 0, dbCount = 0, dim = 0;
+    // if any variable has zero value then no valid entry
+    if (!(in >> qCount >> dbCount >> dim) || qCount == 0 || dbCount == 0 || dim == 0) {
+        return false;
+    }
+    // reserve space for the vectors
+    queries.clear();
+    queries.reserve(qCount);
+    database.clear();
+    database.reserve(dbCount);
+
+    // we start by loading the queries
+    for (size_t i = 0; i < qCount; i++){
+        string id, src, sub;
+        // check if we got all the values
+        if (!(in >> id >> src >> sub)) return false;
+
+        vector<double> vec(dim);
+        // check if the image vector was loaded correctly
+        for (size_t d = 0; d < dim; ++d) {
+            if (!(in >> vec[d])) return false;
+        }
+        // store in the constructor of each image you create the appropriate values
+        Image img(id, src, sub);
+        // assign the image vector
+        img.setImageVector(vec);
+        queries.push_back(img);
+    }
+
+    // loading now the database
+    for (size_t i = 0; i < dbCount;i++){
+        // check if we got valid values
+        string id, src, sub;
+        if (!(in >> id >> src >> sub)) return false;
+
+        vector<double> vec(dim);
+        for (size_t d = 0; d < dim; ++d) {
+            if (!(in >> vec[d])) return false;
+        }
+        // construct image as before and store the object in the database vector
+        Image img(id, src, sub);
+        img.setImageVector(vec);
+        database.push_back(img);
+    }
+    return true; // we reached the end, so no problems encountered
 }
