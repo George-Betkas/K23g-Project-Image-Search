@@ -29,15 +29,20 @@ SRCS = $(addprefix $(SRC_DIR)/, \
 # Object Files (mapped to the build directory)
 OBJS = $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o, $(SRCS))
 
-# Executable
+# Executables
 EXEC = search
+RUN_EXPS = run_experiments
 
 # Default Target
-all: $(EXEC)
+all: $(EXEC) $(RUN_EXPS)
 
-# Rules for building the executable
+# Rules for building the main search executable
 $(EXEC): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LIBS)
+
+# Rules for building run_experiments executable
+$(RUN_EXPS): $(SRC_DIR)/run_experiments.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $<
 
 # Rules for building object files in build/
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
@@ -47,8 +52,8 @@ $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-# Clean target (empties the build folder without deleting it, and removes the executable)
+# Clean target
 clean: 
-	rm -f $(BUILD_DIR)/* $(EXEC)
+	rm -f $(BUILD_DIR)/* $(EXEC) $(RUN_EXPS)
 
 .PHONY: all clean
