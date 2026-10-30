@@ -52,9 +52,33 @@ We also save vocabulary centers to a text file to be used in later executions wi
 
 ### Εxact Searcher
 
+- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
+- `store()`: Calculates and saves the distance from the given query to every database image
+- `search()`: Returns up to 10 nearest images using `partial_sort`
+
+We calculate the Euclidean distance from the query to every given database image and we store each distance with the image id. Then, we use partial_sort to return the top 10 nearest images.
+
 ### LSH Searcher
 
+- `LSHSearcher()`: Initializes the random hash functions
+- `computeID()`: Computes the hash id of a vector for a given hash table
+- `buildIndex()`: Adds every database image to the specified bucket of each hash table
+- `search()`: Collects all the candidates with the same hash id as the query and calculates their distances to return the top 10 results
+- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
+
+We create `L` hash tables, using a combination of `k` random projection has functions. Every database image is then added to one bucket per table, along with it's hash id. In the search() function we get every bucket entry that has matching combined hash id with the query. We use an `unordered_set` to remove duplicate candidates. We also only calculate the exact distances for these candidates and we return up to 10 results with partial_sort
+
 ### HypercubeSearcher
+
+- `HyperCubeSearcher()`: Initializes the random projections, bit maps and vertex buckets
+- `computeVertex`: Maps a vector to a binary vertex to store previous hash-to-bit mappings
+- `buildIndex()`: Adds every database image to its vertex bucket
+- `getHammingNeighbors()`: Generates vertexes at a specified Hamming distance multiple times
+- `search()`: Accesses vertexes in ascending Hamming distance, getting at most `M` imagaes and `probes` vertices. It then returns up to 10 results using `partial_sort`    
+- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
+
+We map every image vector to a binary vertex using random projections and hash-to-bit maps. Every vertex has a bucket with the indexes of its database images. We then start searching at the querys vertex and we inspect other verices based on their Hamming distance. The neighbours of each vertex are construced again and again by flipping the combinations of bits. 
+
 
 ### IVFFlat
 
@@ -63,6 +87,8 @@ We also save vocabulary centers to a text file to be used in later executions wi
 - `vectorDistance()`: gets the EUclidean distance of the image vectors
 - `search()`: selects the nearest nprobe lists and calculates the vector distances to their images. Then it returns up to 10 results
 
+We train the coarse centers usng k-means on a random ~sqrt(n) sample of database vectors. We then assign each database image to its nearest center. We store image ids in inverted lists and for each query we get the `nprobe` nearest centers to examine their lists. We return up to 10 results using partial_sort
+
 ### IVFPQ
 
 - `IVFPQSearch()`: Stores the cluster, probe and seedcount along with the PQ parameters
@@ -70,6 +96,9 @@ We also save vocabulary centers to a text file to be used in later executions wi
 - `vectorDistance()`: gets the EUclidean distance of the image vectors
 - `search()`: Selects the nearest inverted lists and calculates the residual of a query for each list. Then we build a lookup table containing the distances of the images to the codebook centers. We then return the results.
 
+We follow the same principle as in the IVFFlat implementation to construct the inverted lists. We then subtract from every database image, it's assigned center to get the residual vector. Then every residual is divided into `M` equal-sized subvectors. For each one of them , we train a codebook with `2^nbits` centers using the subvectors of all database images. Each image is then represented by `M` codeword ids. 
+
+In the search(), we calculate the querys residual for every given ivf list. We then build a lookup table with the squared distances from the query subvectors to the codewords. They are calculated by summing the entries given by their stored codes. The lookup table is resused for all candidates to avoid calculating distances in full scale. 
 
 ### Recall
 - `getHPatchesImageIds()`: Gets the 5 relevant image ids from the query's path in hpatches folder
