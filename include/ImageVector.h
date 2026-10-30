@@ -1,8 +1,8 @@
 #ifndef IMAGE_VECTOR
 #define IMAGE_VECTOR
 
+#include "../include/kmeans.h"
 #include <vector>
-#include "kmeans.h"
 #include <string>
 
 
