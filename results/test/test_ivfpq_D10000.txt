@@ -1,0 +1,367 @@
+ivfpq
+
+Query: i_bologna/1
+Rank-1: i_bologna/2
+Rank-2: im1219.jpg
+Rank-3: im6782.jpg
+Rank-4: im6956.jpg
+Rank-5: im9023.jpg
+Rank-6: im3482.jpg
+Rank-7: i_smurf/6
+Rank-8: im1395.jpg
+Rank-9: im603.jpg
+Rank-10: im5414.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: i_contruction/1
+Rank-1: i_contruction/3
+Rank-2: i_contruction/2
+Rank-3: i_contruction/4
+Rank-4: i_indiana/3
+Rank-5: i_contruction/5
+Rank-6: im9027.jpg
+Rank-7: i_indiana/5
+Rank-8: im7685.jpg
+Rank-9: i_indiana/6
+Rank-10: im8704.jpg
+Recall@5: 0.8
+Recall@10: 0.8
+AP@10: 0.76
+
+Query: i_crownday/1
+Rank-1: i_crownday/5
+Rank-2: i_crownday/4
+Rank-3: i_crownday/3
+Rank-4: i_crownday/6
+Rank-5: i_crownday/2
+Rank-6: v_charing/5
+Rank-7: im283.jpg
+Rank-8: im5707.jpg
+Rank-9: im2520.jpg
+Rank-10: im926.jpg
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: i_fruits/1
+Rank-1: i_fruits/2
+Rank-2: i_fruits/3
+Rank-3: i_fruits/4
+Rank-4: i_fruits/6
+Rank-5: i_fruits/5
+Rank-6: im2756.jpg
+Rank-7: im1909.jpg
+Rank-8: im519.jpg
+Rank-9: im6948.jpg
+Rank-10: im6480.jpg
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: i_greenhouse/1
+Rank-1: i_greenhouse/3
+Rank-2: i_greenhouse/5
+Rank-3: i_greenhouse/6
+Rank-4: i_greenhouse/4
+Rank-5: i_greenhouse/2
+Rank-6: im281.jpg
+Rank-7: im7470.jpg
+Rank-8: im9392.jpg
+Rank-9: im2571.jpg
+Rank-10: im2588.jpg
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: i_indiana/1
+Rank-1: i_indiana/3
+Rank-2: i_indiana/2
+Rank-3: i_indiana/5
+Rank-4: i_indiana/4
+Rank-5: i_indiana/6
+Rank-6: im1.jpg
+Rank-7: i_ski/5
+Rank-8: im1106.jpg
+Rank-9: v_boat/3
+Rank-10: im6132.jpg
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: i_kions/1
+Rank-1: i_kions/3
+Rank-2: i_kions/2
+Rank-3: i_kions/6
+Rank-4: im774.jpg
+Rank-5: im4071.jpg
+Rank-6: im2624.jpg
+Rank-7: im2619.jpg
+Rank-8: im5231.jpg
+Rank-9: im5664.jpg
+Rank-10: im1736.jpg
+Recall@5: 0.6
+Recall@10: 0.6
+AP@10: 0.6
+
+Query: i_salon/1
+Rank-1: i_salon/2
+Rank-2: im2285.jpg
+Rank-3: im817.jpg
+Rank-4: i_salon/3
+Rank-5: im1676.jpg
+Rank-6: im6156.jpg
+Rank-7: v_posters/4
+Rank-8: v_posters/2
+Rank-9: im4325.jpg
+Rank-10: im8207.jpg
+Recall@5: 0.4
+Recall@10: 0.4
+AP@10: 0.3
+
+Query: i_ski/1
+Rank-1: i_ski/2
+Rank-2: i_ski/3
+Rank-3: im7900.jpg
+Rank-4: v_posters/6
+Rank-5: im136.jpg
+Rank-6: i_ski/4
+Rank-7: v_posters/2
+Rank-8: i_ski/5
+Rank-9: im5642.jpg
+Rank-10: v_posters/3
+Recall@5: 0.4
+Recall@10: 0.8
+AP@10: 0.6
+
+Query: i_smurf/1
+Rank-1: i_smurf/5
+Rank-2: i_smurf/3
+Rank-3: i_smurf/2
+Rank-4: i_smurf/4
+Rank-5: i_smurf/6
+Rank-6: im5646.jpg
+Rank-7: im603.jpg
+Rank-8: im411.jpg
+Rank-9: im753.jpg
+Rank-10: im3809.jpg
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: i_village/1
+Rank-1: v_dirtywall/3
+Rank-2: i_village/5
+Rank-3: v_dirtywall/4
+Rank-4: i_indiana/5
+Rank-5: i_indiana/4
+Rank-6: i_indiana/2
+Rank-7: im1.jpg
+Rank-8: i_village/6
+Rank-9: i_indiana/6
+Rank-10: im9095.jpg
+Recall@5: 0.2
+Recall@10: 0.4
+AP@10: 0.15
+
+Query: v_blueprint/1
+Rank-1: v_blueprint/2
+Rank-2: v_blueprint/4
+Rank-3: v_blueprint/3
+Rank-4: v_blueprint/5
+Rank-5: v_cartooncity/6
+Rank-6: i_greenhouse/6
+Rank-7: v_dirtywall/5
+Rank-8: v_dirtywall/2
+Rank-9: i_greenhouse/4
+Rank-10: i_greenhouse/5
+Recall@5: 0.8
+Recall@10: 0.8
+AP@10: 0.8
+
+Query: v_boat/1
+Rank-1: v_boat/2
+Rank-2: v_boat/3
+Rank-3: v_boat/4
+Rank-4: v_posters/2
+Rank-5: v_boat/6
+Rank-6: i_indiana/6
+Rank-7: v_posters/6
+Rank-8: i_indiana/5
+Rank-9: i_indiana/3
+Rank-10: v_boat/5
+Recall@5: 0.8
+Recall@10: 1
+AP@10: 0.86
+
+Query: v_busstop/1
+Rank-1: v_busstop/5
+Rank-2: v_busstop/2
+Rank-3: v_busstop/6
+Rank-4: v_busstop/4
+Rank-5: v_busstop/3
+Rank-6: v_dirtywall/5
+Rank-7: v_dirtywall/2
+Rank-8: v_dirtywall/3
+Rank-9: im1260.jpg
+Rank-10: v_dirtywall/4
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: v_cartooncity/1
+Rank-1: v_cartooncity/4
+Rank-2: v_cartooncity/2
+Rank-3: v_cartooncity/6
+Rank-4: v_cartooncity/3
+Rank-5: v_cartooncity/5
+Rank-6: v_posters/5
+Rank-7: v_dirtywall/6
+Rank-8: v_posters/3
+Rank-9: v_posters/2
+Rank-10: v_posters/6
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: v_charing/1
+Rank-1: im9480.jpg
+Rank-2: im997.jpg
+Rank-3: im717.jpg
+Rank-4: v_charing/2
+Rank-5: im3773.jpg
+Rank-6: im4404.jpg
+Rank-7: im2154.jpg
+Rank-8: im3675.jpg
+Rank-9: im2398.jpg
+Rank-10: im7579.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.05
+
+Query: v_courses/1
+Rank-1: v_courses/2
+Rank-2: v_courses/4
+Rank-3: v_courses/3
+Rank-4: v_courses/6
+Rank-5: v_courses/5
+Rank-6: im3016.jpg
+Rank-7: im2867.jpg
+Rank-8: im5878.jpg
+Rank-9: im451.jpg
+Rank-10: im590.jpg
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: v_dirtywall/1
+Rank-1: v_dirtywall/2
+Rank-2: v_dirtywall/5
+Rank-3: v_busstop/2
+Rank-4: v_busstop/3
+Rank-5: v_busstop/5
+Rank-6: v_busstop/6
+Rank-7: v_busstop/4
+Rank-8: v_dirtywall/3
+Rank-9: im1260.jpg
+Rank-10: v_dirtywall/4
+Recall@5: 0.4
+Recall@10: 0.8
+AP@10: 0.555
+
+Query: v_maskedman/1
+Rank-1: v_maskedman/4
+Rank-2: v_maskedman/5
+Rank-3: v_maskedman/3
+Rank-4: im9560.jpg
+Rank-5: im360.jpg
+Rank-6: im6678.jpg
+Rank-7: im276.jpg
+Rank-8: v_maskedman/2
+Rank-9: im3369.jpg
+Rank-10: im5912.jpg
+Recall@5: 0.6
+Recall@10: 0.8
+AP@10: 0.7
+
+Query: v_posters/1
+Rank-1: v_posters/3
+Rank-2: v_posters/4
+Rank-3: v_posters/2
+Rank-4: v_posters/5
+Rank-5: v_posters/6
+Rank-6: v_cartooncity/5
+Rank-7: im496.jpg
+Rank-8: v_cartooncity/3
+Rank-9: v_cartooncity/6
+Rank-10: v_boat/2
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+Query: v_soldiers/1
+Rank-1: v_soldiers/6
+Rank-2: i_indiana/3
+Rank-3: i_ski/5
+Rank-4: i_indiana/5
+Rank-5: v_soldiers/5
+Rank-6: i_indiana/2
+Rank-7: v_soldiers/4
+Rank-8: im2146.jpg
+Rank-9: i_indiana/6
+Rank-10: i_indiana/4
+Recall@5: 0.4
+Recall@10: 0.6
+AP@10: 0.365714
+
+Query: v_there/1
+Rank-1: v_there/2
+Rank-2: im3958.jpg
+Rank-3: im2664.jpg
+Rank-4: im2318.jpg
+Rank-5: im3019.jpg
+Rank-6: im7707.jpg
+Rank-7: v_there/3
+Rank-8: im4137.jpg
+Rank-9: im1797.jpg
+Rank-10: im4334.jpg
+Recall@5: 0.2
+Recall@10: 0.4
+AP@10: 0.257143
+
+Query: v_weapons/1
+Rank-1: v_weapons/2
+Rank-2: v_weapons/5
+Rank-3: v_weapons/6
+Rank-4: v_weapons/4
+Rank-5: v_weapons/3
+Rank-6: v_posters/2
+Rank-7: v_boat/2
+Rank-8: v_boat/3
+Rank-9: v_charing/4
+Rank-10: v_posters/3
+Recall@5: 1
+Recall@10: 1
+AP@10: 1
+
+
+Overall
+Mean Recall@5: 0.695652
+Mean Recall@10: 0.773913
+mAP@10: 0.704255
+Average query time: 27.7397
+
+Illumination
+Queries: 11
+Mean Recall@5: 0.690909
+Mean Recall@10: 0.745455
+mAP@10: 0.691818
+Average query time: 27.3683
+
+Viewpoint
+Queries: 12
+Mean Recall@5: 0.7
+Mean Recall@10: 0.8
+mAP@10: 0.715655
+Average query time: 28.0801
