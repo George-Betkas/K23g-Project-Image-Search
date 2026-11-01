@@ -16,14 +16,18 @@
 ### Read HPatches Data
 
 - `GetImageDescriptors()`: Loads an image in grayscale and extracts the SIFT descriptors 
-- `GetHPatchesTrainingDescriptors()`: Processes all training sequences and selects a random "S" amount of descriptors per image. 
+- `GetHPatchesTrainingDescriptors()`: Processes all training sequences and selects a random "S" amount of descriptors per image.
+- `SaveBoVWCacheTxt()`: Saves the computed BoVW feature vectors of queries and database images (along with their dimensions, image IDs, and set types) into a formatted text cache file under data/cache/.
+
+- `LoadBoVWCacheTxt()`: Efficiently parses an existing BoVW cache text file, validates dimensions and counts, and populates the query and database structures in memory to bypass redundant SIFT extraction and histogram generation across runs.
 
 ### Image Vector
 
 - `Image()`: Constructs an image with it's ID, dataset and kind
 - `CreateImageVector()`: Assigns every SIFT descriptor to it's nearest center and builds a histogram. Then applies the formula to normalize it and get the image vector
 - `getter functions`: Return the saved images information
-
+- `setter function`: Save the image vector to the image object
+- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
 ### K-Means Implementation
 
 - `distance()`: Calculates the squared Euclidean distance between descriptors and accesses their values through `.data()` pointers
@@ -52,9 +56,8 @@ We also save vocabulary centers to a text file to be used in later executions wi
 
 ### Εxact Searcher
 
-- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
 - `store()`: Calculates and saves the distance from the given query to every database image
-- `search()`: Returns up to 10 nearest images using `partial_sort`
+- `search()`: Returns up to 10 nearest images using `partial_sort`, a useful function from algorithm header part of STL library.
 
 We calculate the Euclidean distance from the query to every given database image and we store each distance with the image id. Then, we use partial_sort to return the top 10 nearest images.
 
@@ -64,7 +67,6 @@ We calculate the Euclidean distance from the query to every given database image
 - `computeID()`: Computes the hash id of a vector for a given hash table
 - `buildIndex()`: Adds every database image to the specified bucket of each hash table
 - `search()`: Collects all the candidates with the same hash id as the query and calculates their distances to return the top 10 results
-- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
 
 We create `L` hash tables, using a combination of `k` random projection has functions. Every database image is then added to one bucket per table, along with it's hash id. In the search() function we get every bucket entry that has matching combined hash id with the query. We use an `unordered_set` to remove duplicate candidates. We also only calculate the exact distances for these candidates and we return up to 10 results with partial_sort
 
@@ -75,7 +77,6 @@ We create `L` hash tables, using a combination of `k` random projection has func
 - `buildIndex()`: Adds every database image to its vertex bucket
 - `getHammingNeighbors()`: Generates vertexes at a specified Hamming distance multiple times
 - `search()`: Accesses vertexes in ascending Hamming distance, getting at most `M` imagaes and `probes` vertices. It then returns up to 10 results using `partial_sort`    
-- `euclidean_distance()`: Calculates the Euclidean distance between two image vectors
 
 We map every image vector to a binary vertex using random projections and hash-to-bit maps. Every vertex has a bucket with the indexes of its database images. We then start searching at the querys vertex and we inspect other verices based on their Hamming distance. The neighbours of each vertex are construced again and again by flipping the combinations of bits. 
 
@@ -84,7 +85,6 @@ We map every image vector to a binary vertex using random projections and hash-t
 
 - `IVFFlatSearch()`: Stores the cluster, probe and seedcount
 - `buildIndex()`: trains the centers on a random sample of ~sqrt(n) database vectors. Then assigns every vector to the nearest center and saves it's index in an inverted list
-- `vectorDistance()`: gets the EUclidean distance of the image vectors
 - `search()`: selects the nearest nprobe lists and calculates the vector distances to their images. Then it returns up to 10 results
 
 We train the coarse centers usng k-means on a random ~sqrt(n) sample of database vectors. We then assign each database image to its nearest center. We store image ids in inverted lists and for each query we get the `nprobe` nearest centers to examine their lists. We return up to 10 results using partial_sort
@@ -117,6 +117,8 @@ Search time excludes the sift extraction, the kmeans training and index construc
 
 ### Experimentation
 
-We developed an experimentation script with the assistance of an LLM to automate experiment runs on the validation set using our predefined parameters. We chose 2 parameters to change and we run a total of 25 experimental runs for each search method, using 5 variations of each chosen parameter. 
+We developed an experimentation script with the assistance of an LLM (gemini) to automate experiment runs on the validation set using our predefined parameters. We chose 2 parameters to change and we run a total of 25 experimental runs for each search method, using 5 variations of each chosen parameter. 
 
-The results were then reviewd and used to select the configuration of running with the test set. 
+The results were then reviewed and used to select the configuration of running with the test set. Best parameters chosen are stored in the /results/best_params.txt for each algorithm. 
+
+We put all the details of each execution(experiment) in a /results/summary.csv, from which we compare mostly the mAP@10 but also R@10 and avg query time. The most important though is mAP@10 because it gives us a good estimation about the overall quality of the result in comparison with the time taken (average search time).
