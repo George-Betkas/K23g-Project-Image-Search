@@ -98,65 +98,34 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
     qPoint.values = query;
 
     //Compute the image distance to every cluster center
-    vector<double> centroidDist(centroids.size());
+    vector<pair<double, size_t>> centroidDist(centroids.size());
 
     for(size_t c=0; c<centroids.size(); c++)
     {
         //The query is not already stored in a cluster, so we compare it with every
         //centroid to decide which lists to go to
-        centroidDist[c] = distance(qPoint, centroids[c]);
+        centroidDist[c] = {distance(qPoint, centroids[c]), c};
     }
-
+    sort(centroidDist.begin(), centroidDist.end()); // use the default sort to sort by distance
     //Keep track of selected clusters
     vector<bool> searched(centroids.size(), false);
 
     //We start with the nProbe amount of clusters
-    size_t clusterToSearch = static_cast<size_t>(nProbe);
-
-    //We cannot search more clusters than we have
-    if(clusterToSearch > centroids.size())
-    {
-        clusterToSearch = centroids.size();
-    }
+    size_t clusterToSearch = min(static_cast<size_t>(nProbe), centroids.size()); //We cannot search more clusters than we have
 
     //Select the nearest clusters to search
-    for(size_t p=0; p<clusterToSearch; p++)
+    // we allocate for the candidates then find n probe nearest clusters with the help of our double vector of pairs
+    for(size_t c=0; c<clusterToSearch; c++)
     {
-        int closestCluster = -1; //Default value as to "No cluster has been selected"
-
-        for(size_t c=0; c<centroids.size(); c++)
-        {   
-            //We skip searched clusters
-            if(searched[c])
-            {
-               continue;
-            }
-
-            //We keep the nearest cluster that has not been selected yet
-            if(closestCluster == -1 || centroidDist[c] < centroidDist[closestCluster])
-            {
-                closestCluster = c;
-            }
-        }
-
-        //We flag it so we cannot select it again
-        searched[closestCluster] = true;
-
-        //Compare the query with the images in given cluster
-        for(size_t j=0; j<invertedLists[closestCluster].size(); j++)
+        size_t closerCluster = centroidDist[c].second;
+        // we compare the query with every image in the selected cluster and store the results
+        for(size_t i=0; i<invertedLists[closerCluster].size(); i++)
         {
-            //Gets a database image index in this cluster
-            int imgIndex = invertedLists[closestCluster][j];
-
-            //We compare the query with the image vector
-            double dist = euclidean_distance(query, images[imgIndex].getImageVector());
-
-            //Saves the image id and it's exact distance
-            string imageId = images[imgIndex].getImageId();
-            results.push_back({imageId, dist});
+            size_t imgIndex = invertedLists[closerCluster][i];
+            double dist = distance(qPoint, Desc{images[imgIndex].getImageVector()});
+            results.push_back({images[imgIndex].getImageId(), dist});
         }
     }
-
     // Sort the entries based on distance and keep only the top 10 closest images
     size_t limit = min(results.size(), 10UL);
     // use partial sort for sorting only the top 10 closest images
