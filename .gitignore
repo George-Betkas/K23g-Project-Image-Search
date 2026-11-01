@@ -1,5 +1,6 @@
-data/hpatches-sequences-release/
+data/hpatches/
 data/mirflickr/
+results/
 
 *.o
 search
