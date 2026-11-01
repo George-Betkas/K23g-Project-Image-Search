@@ -1,9 +1,8 @@
 data/hpatches-sequences-release/
 data/mirflickr/
-image-search-project/
-TestingKMeans/
 
 *.o
 search
+run_experiments
 build/
 .vscode/
