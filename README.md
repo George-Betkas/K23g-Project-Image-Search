@@ -1,3 +1,10 @@
+# K23g: Software Development for Algorithmic Problems
+## 1st Programming Assignment: Image Retrieval Using Vector Representations (Bag-of-Visual-Words / BoVW)
+
+**Φοιτητές:**
+* Γεώργιος Μπέτκας (sdi2000143)
+* Ευάγγελος Καρούνος (sdi2300066)
+
 ### Read Split Data
 
 - `ReadSplitData()`: We read the sequence names and their subsets from inside the split file
