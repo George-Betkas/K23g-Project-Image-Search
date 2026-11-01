@@ -1,6 +1,9 @@
 data/hpatches/
 data/mirflickr/
-results/
+data/cache/
+data/centroids/
+results/test/
+results/validation/
 
 *.o
 search
