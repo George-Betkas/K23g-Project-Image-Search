@@ -132,18 +132,18 @@ Overall
 Mean Recall@5: 0.0347826
 Mean Recall@10: 0.0347826
 mAP@10: 0.0347826
-Average query time: 0.0520667
+Average query time: 0.0357532
 
 Illumination
 Queries: 11
 Mean Recall@5: 0.0181818
 Mean Recall@10: 0.0181818
 mAP@10: 0.0181818
-Average query time: 0.0516309
+Average query time: 0.0348819
 
 Viewpoint
 Queries: 12
 Mean Recall@5: 0.05
 Mean Recall@10: 0.05
 mAP@10: 0.05
-Average query time: 0.0524662
+Average query time: 0.0365518

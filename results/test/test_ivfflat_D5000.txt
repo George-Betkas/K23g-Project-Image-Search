@@ -231,11 +231,11 @@ Rank-2: v_charing/2
 Rank-3: im2154.jpg
 Rank-4: im4404.jpg
 Rank-5: im3773.jpg
-Rank-6: im3675.jpg
-Rank-7: im2398.jpg
-Rank-8: im3543.jpg
-Rank-9: im4817.jpg
-Rank-10: im3608.jpg
+Rank-6: im997.jpg
+Rank-7: im3675.jpg
+Rank-8: im2398.jpg
+Rank-9: im3543.jpg
+Rank-10: im4817.jpg
 Recall@5: 0.2
 Recall@10: 0.2
 AP@10: 0.1
@@ -350,18 +350,18 @@ Overall
 Mean Recall@5: 0.695652
 Mean Recall@10: 0.773913
 mAP@10: 0.72528
-Average query time: 16.3716
+Average query time: 4.80905
 
 Illumination
 Queries: 11
 Mean Recall@5: 0.709091
 Mean Recall@10: 0.763636
 mAP@10: 0.737121
-Average query time: 16.3786
+Average query time: 4.87214
 
 Viewpoint
 Queries: 12
 Mean Recall@5: 0.683333
 Mean Recall@10: 0.783333
 mAP@10: 0.714425
-Average query time: 16.3652
+Average query time: 4.75121
