@@ -1,32 +1,31 @@
 #ifndef STORE_SPLIT
-    #define STORE_SPLIT
-    #include <string>
-    #include <vector>
-
-    using namespace std;
-
-    //Represents a sequence and its subset
-    class Sequence{
-        public:
-            Sequence(string name, string subset);
-            string GetName(void);
-            string GetSubset(void);
-
-        private:
-            string Name; //Sequence dir name
-            string Subset;  //Train, validation or test subset
-    };
+#define STORE_SPLIT
+#include <string>
+#include <vector>
 
 
-    //stores all sequences from the split file
-    class SplitStore{
-        public:
-            void Insert(string name, string subset);
-            int GetSize(void);
-            Sequence GetSequence(int Pos);
+//Represents a sequence and its subset
+class Sequence{
+    public:
+        Sequence(std::string name, std::string subset);
+        std::string GetName(void);
+        std::string GetSubset(void);
+
+    private:
+        std::string Name; //Sequence dir name
+        std::string Subset;  //Train, validation or test subset
+};
+
+
+//stores all sequences from the split file
+class SplitStore{
+    public:
+        void Insert(std::string name, std::string subset);
+        int GetSize(void);
+        Sequence GetSequence(int Pos);
         
-        private:
-            vector<Sequence> AllSequences;
-    };
+    private:
+        std::vector<Sequence> AllSequences;
+};
 
 #endif

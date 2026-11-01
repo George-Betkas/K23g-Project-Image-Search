@@ -1,7 +1,5 @@
 #include "../include/IVFFlat.h"
-#include "../include/kmeans.h"
 #include <algorithm>
-#include <cmath>
 #include <random>
 
 
@@ -85,20 +83,6 @@ void IVFFlatSearch::buildIndex(const vector<Image>& images)
     }
 }
 
-//Computes the Euclidean distance of two image vectors
-double vectorDistance(const vector<double>& a, const vector<double>& b)
-{
-    double sum =0;
-
-    for(size_t i=0; i<a.size(); i++)
-    {
-        double diff = a[i] - b[i]; //difference between the vectors at dimension i
-
-        sum += diff * diff;
-    }
-    return sqrt(sum);
-}
-
 vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const vector<Image>& images) const
 {
     vector<SearchResult> results;
@@ -165,7 +149,7 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
             int imgIndex = invertedLists[closestCluster][j];
 
             //We compare the query with the image vector
-            double dist = vectorDistance(query, images[imgIndex].getImageVector());
+            double dist = euclidean_distance(query, images[imgIndex].getImageVector());
 
             //Saves the image id and it's exact distance
             string imageId = images[imgIndex].getImageId();

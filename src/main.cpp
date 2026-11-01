@@ -1,22 +1,17 @@
-#include <iostream>
-#include <string>
-#include <filesystem>
-#include <vector>
 // image and data manipulation headers
 #include "../include/ReadSplitData.h"
-#include "../include/StoreSplitData.h"
 #include "../include/ReadHPatchesData.h"
+
 //Added includes
-#include <opencv2/opencv.hpp>
-#include "../include/kmeans.h"
-#include "../include/ImageVector.h"
-#include "../include/IVFFlat.h"
-#include <cmath>
 #include "../include/ExactSearcher.h"
 #include "../include/IVFPQ.h"
 #include "../include/HypercubeSearcher.h"
 #include "../include/LSHSearcher.h"
 #include "../include/Recall.h"
+#include "../include/kmeans.h"
+#include "../include/ImageVector.h"
+#include "../include/IVFFlat.h"
+#include <filesystem>
 #include <chrono>
 
 
@@ -29,6 +24,7 @@ namespace fs = std::filesystem;
 int main(int argc, char* argv[])
 {
     string hpFile, mirFile, splitFile, given_set, outputFile;
+    bool recompute = false;
     int vocab = 0, S = 500,  seed = 0, D=1000, kClusters = -1, nProbe = 5;
     int kproj =10, M=500, probes = 10, pqM = 16, nbits = 8;
     // variables necessary for the methods (and their default values)
@@ -116,6 +112,9 @@ int main(int argc, char* argv[])
         else if (arg == "-nbits") {
             nbits = atoi(argv[++i]);
         }
+        else if (arg == "-recompute") { // if this flag is present then we will recompute the BoVW vectors + centroids and not use the cache files
+            recompute = true;
+        }
         else {
             cerr << "Unknown argument: " << arg << endl;
             return ERROR;
@@ -132,7 +131,7 @@ int main(int argc, char* argv[])
     string bovwCacheFile = "data/cache/bovw_" + given_set + "_v" + to_string(vocab) + "_S" + to_string(S) + "_D" + to_string(D) + "_seed" + to_string(seed) + ".txt";
 
     bool loadedFromCache = false;
-    if (fs::exists(bovwCacheFile)) {
+    if (fs::exists(bovwCacheFile) && !recompute) { // if it doesnt need recompute load from cache file
         // if it exists then load it with the function else create it from the beginning
         cout << "Loading cached BoVW vectors from " << bovwCacheFile << endl;
         if (LoadBoVWCacheTxt(bovwCacheFile, queries, database)) {
@@ -162,7 +161,7 @@ int main(int argc, char* argv[])
         vector<Desc> centroids;
 
         // if there is already the centroid file load it in our vector
-        if (fs::exists(centroidFile))
+        if (fs::exists(centroidFile) && !recompute) // && recompute == false
         {
             cout << "Loading cached centroids from " << centroidFile << endl;
             if (!LoadCentroids(centroidFile, centroids))

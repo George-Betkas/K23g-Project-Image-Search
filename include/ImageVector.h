@@ -2,9 +2,10 @@
 #define IMAGE_VECTOR
 
 #include "../include/kmeans.h"
-#include <vector>
-#include <string>
+#include <cmath>
 
+// function for computing the euclidean distance between two vectors
+double euclidean_distance(const std::vector<double>& v1, const std::vector<double>& v2);
 
 // struct for the results of the search
 struct SearchResult {

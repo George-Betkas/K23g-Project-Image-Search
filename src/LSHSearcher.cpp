@@ -1,20 +1,9 @@
 #include "../include/LSHSearcher.h"
-#include <cmath>
 #include <algorithm>
 #include <unordered_set>
 #include <random>
 
 using namespace std;
-
-// Computing the euclidean_distance between two vectors
-static double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
-    double sum = 0.0;
-    for (size_t i = 0; i < v1.size(); i++) {
-        double diff = v1[i] - v2[i];
-        sum += diff * diff;
-    }   
-    return sqrt(sum);
-}
 
 //Initialize the argument values and distributions
 LSHSearcher::LSHSearcher(int k, int L, double w, int seed, int dim)

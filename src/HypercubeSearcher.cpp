@@ -1,18 +1,7 @@
 #include "../include/HypercubeSearcher.h"
 #include <algorithm>
-#include <cmath>
 
 using namespace std;
-
-// Computing the euclidean_distance between two vectors
-static double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
-    double sum = 0.0;
-    for (size_t i = 0; i < v1.size(); i++) {
-        double diff = v1[i] - v2[i];
-        sum += diff * diff;
-    }   
-    return sqrt(sum);
-}
 
 // Initialize Constructor
 HyperCubeSearcher::HyperCubeSearcher(int d, int kproj, double w, int M, int probes, int seed)

@@ -1,6 +1,4 @@
-#include <iostream>
 #include "../include/ReadSplitData.h"
-#include "../include/StoreSplitData.h"
 
 #include <fstream>
 
@@ -31,7 +29,7 @@ int ReadSplitData(string path)
         cout << "Could not open file "<< path << endl;
         return ERROR;
     }
-    cout << "Read all files successfully (Probably)\n";
+    cout << "Read all files successfully\n";
     file.close();
     return 0;
 }

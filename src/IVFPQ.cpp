@@ -1,5 +1,4 @@
 #include "../include/IVFPQ.h"
-#include "../include/kmeans.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>

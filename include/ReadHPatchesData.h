@@ -2,10 +2,8 @@
 #define HPATCHES_DATA
 
 #include "../include/ImageVector.h"
-#include <fstream>
-#include <vector>
-#include <string>
 #include <opencv2/opencv.hpp>
+#include <fstream>
 #include <random>
 
 std::vector<Desc> GetHPatchesTrainingDescriptors(const std::string& root, int S, cv::Ptr<cv::SIFT>& sift, std::mt19937& gen);

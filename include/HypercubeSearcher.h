@@ -1,9 +1,8 @@
 #ifndef HYPERCUBE_SEARCHER_H
 #define HYPERCUBE_SEARCHER_H
 
-#include <vector>
-#include <unordered_map>
 #include "ImageVector.h"
+#include <unordered_map>
 #include <random>
 
 class HyperCubeSearcher{

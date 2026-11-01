@@ -1,8 +1,6 @@
 #ifndef EXACT_SEARCHER_H
 #define EXACT_SEARCHER_H
 
-#include <vector>
-#include <string>
 #include "ImageVector.h"
 
 class ExactSearcher {

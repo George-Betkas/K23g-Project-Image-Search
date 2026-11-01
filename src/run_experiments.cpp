@@ -304,7 +304,7 @@ RunRecord runExperiment(
 ) {
     ostringstream cmd;
     cmd << "./search"
-        << " -hp data/hpatches-sequences-release/"
+        << " -hp data/hpatches/"
         << " -mir data/mirflickr/"
         << " -split data/split.txt"
         << " -vocab " << vocab

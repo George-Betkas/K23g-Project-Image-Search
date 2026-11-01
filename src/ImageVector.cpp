@@ -77,3 +77,13 @@ void Image::CreateImageVector(const std::vector<Desc>& imgDesc, const std::vecto
     // assign it to the image vector
     image_vector = histogram;
 }
+
+// Compute the euclidean distance between two vectors
+double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
+    double sum = 0.0;
+    for (size_t i = 0; i < v1.size(); i++) {
+        double diff = v1[i] - v2[i];
+        sum += diff * diff;
+    }   
+    return sqrt(sum);
+}

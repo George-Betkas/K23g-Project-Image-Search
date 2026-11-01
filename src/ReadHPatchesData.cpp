@@ -1,7 +1,5 @@
 #include "../include/ReadHPatchesData.h"
 #include "../include/ReadSplitData.h"
-#include "../include/StoreSplitData.h"
-#include <iostream>
 #include <filesystem>
 #include <numeric>
 #include <algorithm>
