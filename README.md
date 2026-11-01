@@ -2,8 +2,35 @@
 ## 1st Programming Assignment: Image Retrieval Using Vector Representations (Bag-of-Visual-Words / BoVW)
 
 **Students:**
-* Γεώργιος Μπέτκας (sdi2000143)
-* Ευάγγελος Καρούνος (sdi2300066)
+* Georgios Betkas (sdi2000143)
+* Evangelos Karounos (sdi2300066)
+
+## Getting Started & Execution Steps
+
+Follow the steps below to set up the environment, compile the project, and run the search or experimentation scripts.
+
+### 1. Dataset and Cache Setup
+1. Place your dataset folders (`hpatches` and `mirflickr`) inside the `data/` directory.
+2. Unzip the precomputed cache files and clean up the archive:
+   ```bash
+   unzip data/cache/cache_files.zip && rm data/cache/cache_files.zip
+Note: We could use binary files but we weren't comfortable with them and because we didn't want to use AI for extreme optimizations, we decided as a team to zip the cache files. Even though at first we managed to push the cache files and centroids in github, a warning occured due to the size 77MB. Thus we zipped the cache folder reducing the size to around 22MB which is in range of the upper limit for github 50MB.
+
+3. Compile the project using the provided make command:
+   ```bash
+   make
+Note: Our Makefile does not use explicit optimization flags (such as -02 or -O3), as we wanted to ensure compatibility. Consequently, the initial creation of BoVW cache files and centroids may take a bit longer.
+
+4. You can execute the search executable with your desired arguments. For example:
+    ```bash
+    ./search -hp data/hpatches/ -mir data/mirflickr/ -split data/split.txt -vocab 256 -S 500 -D 10000 -set validation -o output.txt -ivfflat -kclusters 100 -nprobe 10 -seed 1
+Tip: You can use the -recompute flag if you want to bypass loading from the cache file and force the recomputation of BoVW features or centroids.
+
+5. To run the experimentation script and generate a summary of runs (stored in /results/summary.csv
+   ```bash
+   ./run_experiments
+
+## Explanation of Solution, Description of Functions and Algorithmic Choices 
 
 ### Read Split Data
 
