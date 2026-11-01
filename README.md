@@ -23,7 +23,7 @@ Note: Our Makefile does not use explicit optimization flags (such as -02 or -O3)
 
 4. You can execute the search executable with your desired arguments. For example:
     ```bash
-    ./search -hp data/hpatches/ -mir data/mirflickr/ -split data/split.txt -vocab 256 -S 500 -D 10000 -set validation -o output.txt -ivfflat -kclusters 100 -nprobe 10 -seed 1
+    ./search -hp data/hpatches/ -mir data/mirflickr/ -split data/split.txt -vocab 256 -S 500 -D 10000 -set validation -o output.txt -ivfflat -kclusters 100 -nprobe 10 -seed 0
 Tip: You can use the -recompute flag if you want to bypass loading from the cache file and force the recomputation of BoVW features or centroids.
 
 5. To run the experimentation script and generate a summary of runs (stored in /results/summary.csv
