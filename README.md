@@ -1,7 +1,7 @@
 # K23g: Software Development for Algorithmic Problems
 ## 1st Programming Assignment: Image Retrieval Using Vector Representations (Bag-of-Visual-Words / BoVW)
 
-**Φοιτητές:**
+**Students:**
 * Γεώργιος Μπέτκας (sdi2000143)
 * Ευάγγελος Καρούνος (sdi2300066)
 
