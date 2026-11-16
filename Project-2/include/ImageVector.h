@@ -1,0 +1,51 @@
+#ifndef IMAGE_VECTOR
+#define IMAGE_VECTOR
+
+#include "../include/kmeans.h"
+#include <cmath>
+
+// function for computing the euclidean distance between two vectors
+double euclidean_distance(const std::vector<double>& v1, const std::vector<double>& v2);
+
+// struct for the results of the search
+struct SearchResult {
+    std::string image_id;
+    double distance;
+    // helpful function to sort the results based on distance
+    bool operator<(const SearchResult& other) const {
+        return distance < other.distance;
+    }
+};
+
+// Class representing an image with its ID and vector representation
+class Image {
+private:
+    std::string image_id;
+    std::vector<double> image_vector;
+
+    // type of image (HPatches or MIRFLICKR | validation or test)
+    struct ImageType{ 
+        std::string dataset;
+        std::string kind;
+    };
+
+    ImageType type;
+
+public: 
+    // constructor of each image
+    Image(std::string id, std::string ds, std::string k);
+
+    // creates the image vector based on the descriptors and centroids
+    void CreateImageVector(const std::vector<Desc>& imgDesc, const std::vector<Desc>& centroids);
+    
+    //Setter 
+    void setImageVector(const std::vector<double> vec);
+
+    //Getters
+    std::string getImageId() const;
+    std::vector<double> getImageVector() const;
+    std::string getDataset() const;
+    std::string getKind() const;
+};
+
+#endif
