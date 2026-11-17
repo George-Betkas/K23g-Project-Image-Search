@@ -1,6 +1,6 @@
 # Compiler and Flags
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -g -Iinclude -isystem /usr/include/opencv4
+CXXFLAGS = -std=c++17 -Wall -g -Iinclude -isystem /usr/include/opencv4 /usr/include/eigen3
 
 # Directories
 SRC_DIR = src
@@ -24,6 +24,8 @@ SRCS = $(addprefix $(SRC_DIR)/, \
     IVFFlat.cpp \
     IVFPQ.cpp \
     Recall.cpp \
+	SVD.cpp \
+	DLT.cpp \
 )
 
 # Object Files (mapped to the build directory)
@@ -31,10 +33,10 @@ OBJS = $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o, $(SRCS))
 
 # Executables
 EXEC = verify
-RUN_EXPS = run_experiments
+
 
 # Default Target
-all: $(EXEC) $(RUN_EXPS)
+all: $(EXEC) 
 
 # Rules for building the main search executable
 $(EXEC): $(OBJS)
@@ -51,6 +53,6 @@ $(BUILD_DIR):
 
 # Clean target
 clean: 
-	rm -f $(BUILD_DIR)/* $(EXEC) $(RUN_EXPS)
+	rm -f $(BUILD_DIR)/* $(EXEC) 
 
 .PHONY: all clean
