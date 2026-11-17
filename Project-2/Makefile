@@ -1,6 +1,6 @@
 # Compiler and Flags
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -g -Iinclude -isystem /usr/include/opencv4 /usr/include/eigen3
+CXXFLAGS = -std=c++17 -Wall -g -Iinclude -isystem /usr/include/opencv4 -isystem /usr/include/eigen3
 
 # Directories
 SRC_DIR = src
