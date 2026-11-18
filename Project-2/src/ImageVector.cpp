@@ -2,11 +2,14 @@
 
 using namespace std;
 
+using namespace cv;
+
 //Constructor of each image
 Image::Image(std::string id, std::string ds, std::string k) : image_id(id)
 {
     type.dataset = ds;
     type.kind = k;
+
 }
 
 //Implementation of getters
@@ -34,6 +37,11 @@ string Image::getDataset() const
 string Image::getKind() const
 {
     return type.kind;
+}
+
+const vector<Image::SiftData>& Image::getImageData() const
+{
+    return image_data;
 }
 
 void Image::CreateImageVector(const std::vector<Desc>& imgDesc, const std::vector<Desc>& centroids)
@@ -86,4 +94,38 @@ double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
         sum += diff * diff;
     }   
     return sqrt(sum);
+}
+
+
+void Image::findSIFTdata(const Mat& img)
+{
+
+    Ptr<SIFT> sift = SIFT::create();
+
+    vector<KeyPoint> imgKeypoints;
+
+    Mat imgDesc;
+
+    sift->detectAndCompute(img, noArray(),imgKeypoints, imgDesc);
+
+    image_data.clear();
+    image_data.reserve(imgKeypoints.size());
+
+    for(int i =0; i< imgDesc.rows; i++)
+    {
+        SiftData data;
+
+        data.coords.x() = imgKeypoints[i].pt.x;
+        data.coords.y() = imgKeypoints[i].pt.y;
+
+        for(int j=0; j<imgDesc.cols; j++)
+        {
+            data.descriptors.values.push_back(imgDesc.at<double>(i,j));
+        }
+
+        image_data.push_back(data);
+
+
+    }
+    
 }
