@@ -37,7 +37,7 @@ private:
 
     struct SiftData{
         Eigen::Vector2d coords;
-        Desc descriptors;
+        std::vector<double> descriptors;
     };
     
     std::vector<SiftData> image_data;
@@ -55,7 +55,7 @@ public:
     //Setter 
     void setImageVector(const std::vector<double> vec);
 
-    void findSIFTdata(const Mat& img);
+    void findSIFTdata(const std::string& imgPath);
 
     //Getters
     std::string getImageId() const;

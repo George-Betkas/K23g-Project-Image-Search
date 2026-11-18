@@ -97,9 +97,11 @@ double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
 }
 
 
-void Image::findSIFTdata(const Mat& img)
+void Image::findSIFTdata(const string& imgPath)
 {
 
+    Mat img = imread(imgPath, IMREAD_GRAYSCALE);
+    
     Ptr<SIFT> sift = SIFT::create();
 
     vector<KeyPoint> imgKeypoints;
@@ -120,7 +122,7 @@ void Image::findSIFTdata(const Mat& img)
 
         for(int j=0; j<imgDesc.cols; j++)
         {
-            data.descriptors.values.push_back(imgDesc.at<double>(i,j));
+            data.descriptors.push_back(imgDesc.at<double>(i,j));
         }
 
         image_data.push_back(data);
