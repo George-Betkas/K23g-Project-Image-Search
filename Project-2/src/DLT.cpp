@@ -26,7 +26,7 @@ Eigen::Matrix3d createT_inv(double nx, double ny, double s)
     return T_inv;
 }
 
-void normalizePoints(std::vector<Eigen::Vector2d>& startPoints, std::vector<Eigen::Vector2d>& endPoints, Eigen::Matrix3d& T, Eigen::Matrix3d& Th)
+void normalizePoints(std::vector<Eigen::Vector2d>& startPoints, std::vector<Eigen::Vector2d>& endPoints, Eigen::Matrix3d T, Eigen::Matrix3d& Tr)
 {
     if (startPoints.size() != endPoints.size()) {
         cerr << "Source and destination point counts must match" << endl;
@@ -69,8 +69,8 @@ void normalizePoints(std::vector<Eigen::Vector2d>& startPoints, std::vector<Eige
     double sE = (de > 0.0) ? (sqrt(2) / de) : 1.0;    
 
     T = createT(nx, ny, sS);
-    Th = createT(nv, nu, sE);
-
+    Eigen::Matrix3d Th = createT(nv, nu, sE);
+    Tr = createT_inv(nv, nu, sE);
     for (int i = 0; i < 4; i++){
         startPoints[i] = (T * startPoints[i].homogeneous()).hnormalized();
         endPoints[i] = (Th * endPoints[i].homogeneous()).hnormalized();
