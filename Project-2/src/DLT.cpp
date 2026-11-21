@@ -14,33 +14,22 @@ Eigen::Matrix3d createT(double nx, double ny, double s)
     return T;
 }
 
-Eigen::Matrix3d createT_inv(double nx, double ny, double s)
+bool DLT::normalizePoints(const std::vector<Eigen::Vector2d>& startPoints, const std::vector<Eigen::Vector2d>& endPoints,
+                                std::vector<Eigen::Vector2d>& normStart, std::vector<Eigen::Vector2d>& normEnd)
 {
-    Eigen::Matrix3d T_inv;
-    double inv_s = 1.0 / s;
-
-    T_inv.row(0) << inv_s, 0.0,   nx;
-    T_inv.row(1) << 0.0,   inv_s, ny;
-    T_inv.row(2) << 0.0,   0.0,   1.0;
-
-    return T_inv;
-}
-
-void normalizePoints(std::vector<Eigen::Vector2d>& startPoints, std::vector<Eigen::Vector2d>& endPoints, Eigen::Matrix3d T, Eigen::Matrix3d& Tr)
-{
-    if (startPoints.size() != endPoints.size()) {
-        cerr << "Source and destination point counts must match" << endl;
-        return;
-    }
-
-    if (startPoints.size() < 4) {
+    // get the size of the vector of points and do the necessary checks
+    const size_t m = startPoints.size();
+    if (m < 4) {
         cerr << "At least four point correspondences are required" << endl;
-        return;
+        return false;
+    }
+    if (m != endPoints.size()) {
+        cerr << "Source and destination point counts must match" << endl;
+        return false;
     }
 
     double nx = 0.0, ny = 0.0, nu = 0.0, nv = 0.0;
-    
-    for (int i = 0; i < 4; i++) {
+    for (size_t i = 0; i < m; i++) {
         nx += startPoints[i].x();
         ny += startPoints[i].y();
         nv += endPoints[i].x();
@@ -48,45 +37,51 @@ void normalizePoints(std::vector<Eigen::Vector2d>& startPoints, std::vector<Eige
     }
     
     // compute the centroid of the points
-    nx = nx / 4.0;
-    ny = ny / 4.0;
-    nv = nv / 4.0;
-    nu = nu / 4.0;
+    const double dm = static_cast<double>(m);
+    nx = nx / dm;
+    ny = ny / dm;
+    nv = nv / dm;
+    nu = nu / dm;
 
     // compute the euclidean distance from the centroid to each point and sum them up
     double ds = 0.0;
-    for (int i = 0; i < 4; i++){
+    for (size_t i = 0; i < m; i++){
         ds += sqrt(pow((startPoints[i].x() - nx), 2) + pow((startPoints[i].y() - ny), 2));
     }
-    
+    ds /= dm;
     double de = 0.0;
-    for (int i = 0; i < 4; i++){
+    for (size_t i = 0; i < m; i++){
         de += sqrt(pow((endPoints[i].x() - nv), 2) + pow((endPoints[i].y() - nu), 2));
     }
-    
+    de /= dm;
     // compute s 
     double sS = (ds > 0.0) ? (sqrt(2) / ds) : 1.0;
     double sE = (de > 0.0) ? (sqrt(2) / de) : 1.0;    
 
+    // create the transformation matrices
     T = createT(nx, ny, sS);
-    Eigen::Matrix3d Th = createT(nv, nu, sE);
-    Tr = createT_inv(nv, nu, sE);
-    for (int i = 0; i < 4; i++){
-        startPoints[i] = (T * startPoints[i].homogeneous()).hnormalized();
-        endPoints[i] = (Th * endPoints[i].homogeneous()).hnormalized();
+    Th = createT(nv, nu, sE);
+    normStart.resize(m); 
+    normEnd.resize(m);
+    // store normalized point values in the appropriate vectors
+    for (size_t i = 0; i < m; i++){
+        normStart[i] = (T * startPoints[i].homogeneous()).hnormalized();
+        normEnd[i] = (Th * endPoints[i].homogeneous()).hnormalized();
     }
+    return true;
 }
 
-
-Eigen::MatrixXd buildDLTMatrix(const std::vector<Eigen::Vector2d>& startPoints, const std::vector<Eigen::Vector2d>& endPoints)
+// build dlt matrix using the normalized points
+Eigen::MatrixXd DLT::buildDLTMatrix(const std::vector<Eigen::Vector2d>& normStart, const std::vector<Eigen::Vector2d>& normEnd)
 {
-    Eigen::MatrixXd A(8, 9);
+    const size_t m = normStart.size();
+    Eigen::MatrixXd A(2*m, 9);
 
-    for (int i = 0; i < 4; i++){
-        const double x = startPoints[i].x();
-        const double y = startPoints[i].y();
-        const double v = endPoints[i].x();
-        const double u = endPoints[i].y();
+    for (size_t i = 0; i < m; i++){
+        const double x = normStart[i].x();
+        const double y = normStart[i].y();
+        const double v = normEnd[i].x();
+        const double u = normEnd[i].y();
         
         A.row(2 * i)     << -x, -y, -1.0, 0.0,  0.0,  0.0,  v * x, v * y, v;
         A.row(2 * i + 1) <<  0.0,  0.0,  0.0, -x, -y, -1.0, u * x, u * y, u;
@@ -95,4 +90,28 @@ Eigen::MatrixXd buildDLTMatrix(const std::vector<Eigen::Vector2d>& startPoints, 
     return A;
 }
 
+// compute the homography by combining DLT and SVD functions
+bool DLT::computeHomography(const std::vector<Eigen::Vector2d>& startPoints, const std::vector<Eigen::Vector2d>& endPoints, Eigen::Matrix3d& H)
+{
+    vector<Eigen::Vector2d> normStart, normEnd;
+    // Normalize the points and check if everything went good
+    if (!normalizePoints(startPoints, endPoints, normStart, normEnd)){
+        return false;
+    }
 
+    // Build the DLT matrix based on the normalized points
+    Eigen::MatrixXd A = buildDLTMatrix(normStart, normEnd);
+
+    // Compute the null space of A using SVD
+    Eigen::VectorXd h;
+    if (!svd.computeNullSpace(A, h)){
+        return false;
+    }
+    // make it 3x3 matrix
+    H.row(0) << h(0), h(1), h(2);
+    H.row(1) << h(3), h(4), h(5);
+    H.row(2) << h(6), h(7), h(8);
+     // denormalize the matrix using the provided transformation matrices
+    H = Th.inverse() * H * T;
+    return true;
+}
