@@ -5,7 +5,7 @@
 
 class SVD {
     public:
-        bool SVD::computeNullSpace(const Eigen::MatrixXd& matrix, Eigen::VectorXd& h) const;
+        bool computeNullSpace(const Eigen::MatrixXd& matrix, Eigen::VectorXd& h) const;
 };
 
 #endif
