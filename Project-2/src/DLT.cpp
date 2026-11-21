@@ -14,8 +14,8 @@ Eigen::Matrix3d createT(double nx, double ny, double s)
     return T;
 }
 
-bool DLT::normalizePoints(const std::vector<Eigen::Vector2d>& startPoints, const std::vector<Eigen::Vector2d>& endPoints,
-                                std::vector<Eigen::Vector2d>& normStart, std::vector<Eigen::Vector2d>& normEnd)
+bool DLT::normalizePoints(const vector<Eigen::Vector2d>& startPoints, const vector<Eigen::Vector2d>& endPoints,
+                                vector<Eigen::Vector2d>& normStart, vector<Eigen::Vector2d>& normEnd)
 {
     // get the size of the vector of points and do the necessary checks
     const size_t m = startPoints.size();
@@ -72,7 +72,7 @@ bool DLT::normalizePoints(const std::vector<Eigen::Vector2d>& startPoints, const
 }
 
 // build dlt matrix using the normalized points
-Eigen::MatrixXd DLT::buildDLTMatrix(const std::vector<Eigen::Vector2d>& normStart, const std::vector<Eigen::Vector2d>& normEnd)
+Eigen::MatrixXd DLT::buildDLTMatrix(const vector<Eigen::Vector2d>& normStart, const vector<Eigen::Vector2d>& normEnd)
 {
     const size_t m = normStart.size();
     Eigen::MatrixXd A(2*m, 9);
@@ -91,7 +91,7 @@ Eigen::MatrixXd DLT::buildDLTMatrix(const std::vector<Eigen::Vector2d>& normStar
 }
 
 // compute the homography by combining DLT and SVD functions
-bool DLT::computeHomography(const std::vector<Eigen::Vector2d>& startPoints, const std::vector<Eigen::Vector2d>& endPoints, Eigen::Matrix3d& H)
+bool DLT::computeHomography(const vector<Eigen::Vector2d>& startPoints, const vector<Eigen::Vector2d>& endPoints, Eigen::Matrix3d& H)
 {
     vector<Eigen::Vector2d> normStart, normEnd;
     // Normalize the points and check if everything went good
