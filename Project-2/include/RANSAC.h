@@ -19,8 +19,7 @@ private:
 
 
 public:
-    /// constructor
-    RANSAC();
+    
     // find matches of points between two images based on their descriptors
     void findmatches(const Image& img1, const Image& img2, double rho);
 

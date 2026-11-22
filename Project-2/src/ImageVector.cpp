@@ -44,23 +44,25 @@ const vector<Image::SiftData>& Image::getImageData() const
     return image_data;
 }
 
-void Image::CreateImageVector(const std::vector<Desc>& imgDesc, const std::vector<Desc>& centroids)
+void Image::CreateImageVector(const std::vector<Desc>& centroids)
 {
     // initialization of the histogram with zeros
     vector<double> histogram(centroids.size(), 0.0);
 
     // return  initialized histogram in case we dont have descriptors or centroids
-    if(imgDesc.empty() || centroids.empty())
+    if(image_data.empty() || centroids.empty())
     {
         image_vector = histogram;
         return;
     }
 
     // parse descriptors and find the closest centroid for each one
-    for(size_t i = 0; i<imgDesc.size(); i++)
+    for(size_t i = 0; i<image_data.size(); i++)
     {
         int closest = 0;
-        const Desc descriptor = imgDesc[i];
+        //Accessing the descriptors through the new image_data
+        Desc descriptor;
+        descriptor.values = image_data[i].descriptors;
 
         for(size_t c=1; c<centroids.size(); c++)
         {
@@ -76,7 +78,7 @@ void Image::CreateImageVector(const std::vector<Desc>& imgDesc, const std::vecto
 
     }
 
-    double totalDesc = static_cast<double>(imgDesc.size());
+    double totalDesc = static_cast<double>(image_data.size());
     // apply the formula to normalize the histogram, creating the final image vector
     for(size_t i=0; i< histogram.size(); i++)
     {

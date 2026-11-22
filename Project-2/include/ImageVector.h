@@ -6,7 +6,7 @@
 #include <Eigen/Dense>
 #include <opencv2/opencv.hpp>
 
-using namespace cv;
+
 
 
 // function for computing the euclidean distance between two vectors
@@ -50,7 +50,7 @@ public:
     Image(std::string id, std::string ds, std::string k);
 
     // creates the image vector based on the descriptors and centroids
-    void CreateImageVector(const std::vector<Desc>& imgDesc, const std::vector<Desc>& centroids);
+    void CreateImageVector(const std::vector<Desc>& centroids);
   
     //Setter 
     void setImageVector(const std::vector<double> vec);

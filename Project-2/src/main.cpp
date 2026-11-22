@@ -11,6 +11,7 @@
 #include "../include/kmeans.h"
 #include "../include/ImageVector.h"
 #include "../include/IVFFlat.h"
+#include "../include/RANSAC.h"
 #include <filesystem>
 #include <chrono>
 
@@ -32,6 +33,11 @@ int main(int argc, char* argv[])
     int L = 5;
     int K = 4;
     double w = 0.05;
+
+    // Variables needed for the second project
+    int C = 50, Tmax = 2000, adaptive = 1;
+    double rho = 0.8, tau = 3.0, p = 0.99;
+
     // Check the arguments of main
     for (int i=1; i<argc; i++)
     {
@@ -115,6 +121,24 @@ int main(int argc, char* argv[])
         else if (arg == "-recompute") { // if this flag is present then we will recompute the BoVW vectors + centroids and not use the cache files
             recompute = true;
         }
+        else if (arg == "-C") {
+            C = atoi(argv[++i]);
+        }
+        else if (arg == "-rho") {
+            rho = atoi(argv[++i]);
+        }
+        else if (arg == "-tau") {
+            tau = atoi(argv[++i]);
+        }
+        else if (arg == "-T") {
+            Tmax = atoi(argv[++i]);
+        }
+        else if (arg == "-p") {
+            p = atoi(argv[++i]);
+        }
+        else if (arg == "-adaptive") {
+            adaptive = atoi(argv[++i]);
+        }
         else {
             cerr << "Unknown argument: " << arg << endl;
             return ERROR;
@@ -177,7 +201,7 @@ int main(int argc, char* argv[])
             // Get random S SIFT descriptors from training set of HPatches
             cout << "Get SIFT descriptors from training set HPatches" << endl;
             vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
-
+            
             cout << "Train Kmeans with K=" << vocab << endl;
             KResult kRes = runKMeans(trainDescs, vocab, seed);
             centroids = kRes.centroids;
@@ -210,27 +234,52 @@ int main(int argc, char* argv[])
                 string imgName = to_string(img_num) + ".ppm";
                 fs::path imgPath = seqPath / imgName;
 
-                // get descriptors for these images only
-                vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+                // create the image object for each of the entries that we encounter
+                string imageId = seq.GetName() + "/" + to_string(img_num);
+                Image img(imageId, "hpatches", given_set);
+
+                img.findSIFTdata(imgPath.string());
 
                 // check for empty descriptors
-                if (descriptors.empty())
+                if (img.getImageData().empty())
                 {
                     continue;
                 }
-                // create the image object for each of the entries that we encounter
-                string image_id = seq.GetName() + "/" + to_string(img_num);
-                Image img(image_id, "hpatches", given_set);
 
                 // store the inner image vector of each entry
-                img.CreateImageVector(descriptors, centroids);
-
+                img.CreateImageVector(centroids);
                 // the first image is our query, the rest 5 are in the database
-                if (img_num == 1) {
+                if(img_num == 1)
+                {
                     queries.push_back(img);
-                } else {
+                }
+                else
+                {
                     database.push_back(img);
                 }
+
+
+                // // get descriptors for these images only
+                // vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+
+                // // check for empty descriptors
+                // if (descriptors.empty())
+                // {
+                //     continue;
+                // }
+                // // create the image object for each of the entries that we encounter
+                // string image_id = seq.GetName() + "/" + to_string(img_num);
+                // Image img(image_id, "hpatches", given_set);
+
+                // // store the inner image vector of each entry
+                // img.CreateImageVector(descriptors, centroids);
+
+                // // the first image is our query, the rest 5 are in the database
+                // if (img_num == 1) {
+                //     queries.push_back(img);
+                // } else {
+                //     database.push_back(img);
+                // }
             }
         }
 
@@ -245,16 +294,28 @@ int main(int argc, char* argv[])
                 continue;
             }
 
-            vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+            Image img(imgPath.filename().string(), "mirflickr", "distractor");
+            img.findSIFTdata(imgPath.string());
 
-            if (descriptors.empty())
+            if (img.getImageData().empty())
             {
                 continue;
             }
 
-            Image img(imgPath.filename().string(), "mirflickr", "distractor");
-            img.CreateImageVector(descriptors, centroids);
+            img.CreateImageVector(centroids);
             database.push_back(img);
+
+
+            // img.CreateImageVector(descriptors, centroids);
+            // database.push_back(img);
+            // vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
+
+            // if (descriptors.empty())
+            // {
+            //     continue;
+            // }
+
+            // Image img(imgPath.filename().string(), "mirflickr", "distractor");
 
             validImg++;
         }
@@ -445,6 +506,74 @@ int main(int argc, char* argv[])
         return ERROR;
     }
     outFile << search_method << "\n\n";
+
+    
+    for(size_t i = 0; i < queries.size(); i++)
+    {
+        const Image& query = queries[i];
+
+        //We go through all the candidate images to get their path and keypoints/descriptors
+        for (size_t j=0; j<allResults[i].size(); j++)
+        {
+            //Gets the j result for i query and locates the image in the database by it's id
+            const SearchResult& result = allResults[i][j];
+
+            //Goes through the database images to find the result
+            for(size_t k = 0; k < database.size(); k++)
+            {
+                if(database[k].getImageId() == result.image_id)
+                {
+                    const Image& candidate = database[k];
+
+                    //Keeps the matches for this query-candidate pair
+                    RANSAC ransac; //We make sure to use our class and cv's
+                    //estimations and find matching
+                    
+                    break;
+
+                }
+            }
+        }
+
+    }
+
+    // //Process each query at a time
+    // for (size_t i = 0; i < queries.size(); i++) {
+    //     Image& query = queries[i];
+
+    //     //We use the dataset folder and extension for hpatches images to get their path
+    //     fs::path queryPath = fs::path(hpFile) / (query.getImageId() + ".ppm");
+    //     //Calculate the queries keypoints coords and descriptors 
+    //     query.findSIFTdata(queryPath.string());
+
+    //     //We go through all the candidate images to get their path and keypoints/descriptors
+    //     for (size_t j=0; j<allResults[i].size(); j++){
+
+    //         //Gets the j result for i query and locates the image in the database by it's id
+    //         const SearchResult& result = allResults[i][j];
+    //         Image& candidate = database[imageIndex.at(result.image_id)];
+
+    //         fs::path candidatePath;
+    //         if (candidate.getDataset() == "hpatches") {
+    //             //Hpatches are stored in a diffrent way to mirflickr so we keep the extension
+    //             candidatePath = fs::path(hpFile) / (candidate.getImageId() + ".ppm");
+    //         }
+    //         else {
+    //             //Mirflickr ids already have the extension
+    //             candidatePath = fs::path(mirFile) / candidate.getImageId();
+    //         }
+    //         //Gets the keypoints coords and descriptors for said candidate image
+    //         candidate.findSIFTdata(candidatePath.string());
+            
+    //         //Keeps the matches for this query-candidate pair
+    //         RANSAC ransac;
+    //         ransac.findmatches(query, candidate, rho);
+
+
+    //         //homography est?
+    //     }
+    // }
+
 
     //Metric sums and counts for illumination sequences
     double i_Recall5_sum = 0.0;
