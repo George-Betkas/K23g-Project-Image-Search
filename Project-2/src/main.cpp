@@ -258,28 +258,6 @@ int main(int argc, char* argv[])
                     database.push_back(img);
                 }
 
-
-                // // get descriptors for these images only
-                // vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
-
-                // // check for empty descriptors
-                // if (descriptors.empty())
-                // {
-                //     continue;
-                // }
-                // // create the image object for each of the entries that we encounter
-                // string image_id = seq.GetName() + "/" + to_string(img_num);
-                // Image img(image_id, "hpatches", given_set);
-
-                // // store the inner image vector of each entry
-                // img.CreateImageVector(descriptors, centroids);
-
-                // // the first image is our query, the rest 5 are in the database
-                // if (img_num == 1) {
-                //     queries.push_back(img);
-                // } else {
-                //     database.push_back(img);
-                // }
             }
         }
 
@@ -304,19 +282,7 @@ int main(int argc, char* argv[])
 
             img.CreateImageVector(centroids);
             database.push_back(img);
-
-
-            // img.CreateImageVector(descriptors, centroids);
-            // database.push_back(img);
-            // vector<Desc> descriptors = GetImageDescriptors(imgPath.string(), sift);
-
-            // if (descriptors.empty())
-            // {
-            //     continue;
-            // }
-
-            // Image img(imgPath.filename().string(), "mirflickr", "distractor");
-
+            
             validImg++;
         }
 
@@ -528,7 +494,7 @@ int main(int argc, char* argv[])
                     //Keeps the matches for this query-candidate pair
                     RANSAC ransac; //We make sure to use our class and cv's
                     //estimations and find matching
-                    
+
                     break;
 
                 }
@@ -536,44 +502,6 @@ int main(int argc, char* argv[])
         }
 
     }
-
-    // //Process each query at a time
-    // for (size_t i = 0; i < queries.size(); i++) {
-    //     Image& query = queries[i];
-
-    //     //We use the dataset folder and extension for hpatches images to get their path
-    //     fs::path queryPath = fs::path(hpFile) / (query.getImageId() + ".ppm");
-    //     //Calculate the queries keypoints coords and descriptors 
-    //     query.findSIFTdata(queryPath.string());
-
-    //     //We go through all the candidate images to get their path and keypoints/descriptors
-    //     for (size_t j=0; j<allResults[i].size(); j++){
-
-    //         //Gets the j result for i query and locates the image in the database by it's id
-    //         const SearchResult& result = allResults[i][j];
-    //         Image& candidate = database[imageIndex.at(result.image_id)];
-
-    //         fs::path candidatePath;
-    //         if (candidate.getDataset() == "hpatches") {
-    //             //Hpatches are stored in a diffrent way to mirflickr so we keep the extension
-    //             candidatePath = fs::path(hpFile) / (candidate.getImageId() + ".ppm");
-    //         }
-    //         else {
-    //             //Mirflickr ids already have the extension
-    //             candidatePath = fs::path(mirFile) / candidate.getImageId();
-    //         }
-    //         //Gets the keypoints coords and descriptors for said candidate image
-    //         candidate.findSIFTdata(candidatePath.string());
-            
-    //         //Keeps the matches for this query-candidate pair
-    //         RANSAC ransac;
-    //         ransac.findmatches(query, candidate, rho);
-
-
-    //         //homography est?
-    //     }
-    // }
-
 
     //Metric sums and counts for illumination sequences
     double i_Recall5_sum = 0.0;
