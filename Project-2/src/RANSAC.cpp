@@ -209,6 +209,52 @@ RANSAC::BestModel RANSAC::selectBest(BestModel b, BestModel c){
     return b;
 }
 
+// recompute homography using all the inliers and recompute projection errors and find the final values of our newly improved homography
+bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Eigen::Matrix3d& H, int& Inliers, double&MedianError){
+    // check for valid size
+    if (inlierIndices.size() < 4){
+        return false;
+    }
+    // Collect all inlier point correspondences
+    vector<Eigen::Vector2d> refitStart;
+    vector<Eigen::Vector2d> refitEnd;
+    // alllocate size for the vectors
+    refitStart.reserve(inlierIndices.size());
+    refitEnd.reserve(inlierIndices.size());
+
+    for (auto i = inlierIndices.begin(); i != inlierIndices.end(); i++){
+        refitStart.push_back(matches[*i].first);
+        refitEnd.push_back(matches[*i].second);
+    }
+
+    // Compute the refined homography using all inliers
+    Eigen::Matrix3d H_refit;
+    // check if computation was successful
+    if (!dlt.computeHomography(refitStart, refitEnd, H_refit)){
+        return false;
+    }
+    // Re-evaluate all matches under the refined homography
+    int finalInliers = 0;
+    vector<double> finalErrors;
+    finalErrors.reserve(matches.size());
+    for (size_t i = 0; i < matches.size(); i++){
+        double err = reprojectionError(H_refit, matches[i].first, matches[i].second);
+        if (err != -1 && err < tau) {
+            ++finalInliers; // compute final inliers
+            finalErrors.push_back(err);
+        }
+    }
+    // check for valid number of inliers
+    if (finalInliers < 4){
+        return false;
+    }
+    // store final results in the appropriate variables
+    H = H_refit;
+    Inliers = finalInliers;
+    MedianError = computeMedian(finalErrors);
+    return true;
+}
+
 // compare the two images using the ransac algorithm
 bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
 {
@@ -272,7 +318,6 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
             cerr << "error: RANSAC failed" << endl;
             return false;
     }
-    // Refit homography using all inliers of the best model(TBD)
-    // ...
-    return true;
+    // Refit homography using all inliers of the best model
+    return refitHomography(best.inliers, tau, H, inLiers, MedianError);
 }
