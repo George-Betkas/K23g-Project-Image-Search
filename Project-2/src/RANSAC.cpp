@@ -89,7 +89,7 @@ double RANSAC::reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d
     if(!proj.allFinite() || abs(proj.z()) <= limit)
         return -1.0; // Our own return value 
 
-    //We convert the projection point to image coords (a/b, b/c)
+    //We convert the projection point to image coords (a/c, b/c)
     Eigen::Vector2d predicted = proj.hnormalized();
 
     //Same check 
