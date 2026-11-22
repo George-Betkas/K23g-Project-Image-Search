@@ -2,7 +2,8 @@
 #include <numeric>    
 #include <cmath>      
 #include <limits>     
-
+#include <algorithm>
+#include <iostream>
 
 using namespace std;
 
@@ -171,4 +172,107 @@ int RANSAC::adaptiveLimit(int mostInliers, double p, int limit) const
 
     //Returns the new limit, casts it to int due to ceil() giving a double
     return static_cast<int>(newLimit);
+}
+
+
+// compute the median of the errors
+double RANSAC::computeMedian(std::vector<double>& errors) const
+{
+    if (errors.empty()) {
+        return std::numeric_limits<double>::max();
+    }
+
+    std::sort(errors.begin(), errors.end());
+
+    const size_t n = errors.size();
+    if (n % 2 == 1) {
+        return errors[n / 2];
+    }
+    return 0.5 * (errors[n / 2 - 1] + errors[n / 2]);
+}
+
+// find the best model by comparing the validation, inliers count and median error if necessary
+BestModel RANSAC::selectBest(BestModel b, BestModel c){
+    if (!c.valid){
+        return b;
+    }
+    if (!b.valid){
+        return c;
+    }
+
+    if (c.inliers.size() > b.inliers.size()){
+        return c;
+    }
+    if (c.inliers.size() == b.inliers.size() && c.medianError < b.medianError) {
+        return c;
+    }
+    return b;
+}
+
+// compare the two images using the ransac algorithm
+bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+{
+    // find matches with the criterion of Lowe as well
+    findmatches(img1, img2, rho);
+    if (matches.size() < 4){
+        cerr << "RANSAC error: Few match sizes" << endl;
+        return false;
+    }
+    BestModel best;
+    int limit = Tmax;
+    vector<Eigen::Vector2d> sampleStart;
+    vector<Eigen::Vector2d> sampleEnd;
+    for (int i = 1; i <= Tmax; i ++){
+        if (i > limit){
+            break;
+        }
+        // if sampling failed exit
+        if (!findSampling(gen, sampleStart, sampleEnd))
+        {
+            break;
+        }
+        //check degeneracy in both images
+        if (isSampleDegenerate(sampleStart) || isSampleDegenerate(sampleEnd)) {
+            continue;
+        }
+        Eigen::Matrix3d H_cand;
+        // compute the homography using DLT
+        if (!dlt.computeHomography(sampleStart, sampleEnd, H_cand)){
+            continue;
+        }
+        vector<size_t> currentInliers;
+        vector<double> currentErrors;
+        // reserve space for the vectors
+        currentInliers.reserve(matches.size());
+        currentErrors.reserve(matches.size());
+        for (size_t j = 0; j < matches.size(); j++){
+            double err = reprojectionError(H_cand, matches[j].first, matches[j].second);
+            // store the current valid inliers as well as errors
+            if (err != -1 && err < tau){
+                currentInliers.push_back(j);
+                currentErrors.push_back(err);
+            }
+        }
+        if (currentInliers.empty()) {
+            continue; // No match agreed with H
+        }
+        // compute the Median and create the candidate model
+        double currentMedian = computeMedian(currentErrors);
+        BestModel candidate = {true, H_cand, currentInliers, currentMedian};
+        // get best model
+        best = selectBest(best, candidate);
+        // recompute adaptive limit when inlier count increases
+        size_t prevInliers = best.inliers.size();
+        if (best.inliers.size() > prevInliers) {
+            limit = adaptiveLimit(static_cast<int>(best.inliers.size()), p, limit);
+        }
+    }
+    // fail if no valid homography was found or the inliers were less than 4
+    if (!best.valid || best.inliers.size() < 4){
+            cerr << "error: RANSAC failed" << endl;
+            return false;
+    }
+    // Refit homography using all inliers of the best model(TBD)
+    // ...
+    return true;
 }
