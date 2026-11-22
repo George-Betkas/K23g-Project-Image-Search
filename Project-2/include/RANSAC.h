@@ -2,27 +2,31 @@
 #define RANSAC_H
 
 #include "ImageVector.h"
+#include "DLT.h"
 #include <vector>
-#include <Eigen/Dense>
 #include <random>
-#include <algorithm>
 #include <cmath>
-#include <iostream>
 #include <limits>
 
 
 class RANSAC {
 private:
-    
+    // useful struct to find the best model (homography + inliers)
+    struct BestModel {
+        bool valid = false; // false means that it doesnt exist
+        Eigen::Matrix3d H = Eigen::Matrix3d::Identity(); // initialize with identity matrtix
+        std::vector<size_t> inliers; // vector of indices into matches
+        double medianError = std::numeric_limits<double>::max(); // for tie-breaking, initialize with positive infinity
+    };
     //For each match we store a point from image 1 and its corresponding point in image 2
     std::vector<std::pair<Eigen::Vector2d, Eigen::Vector2d>> matches; // Store matched points
-
-
+    // dlt object
+    DLT dlt;
+    double computeMedian(std::vector<double>& errors) const;
+    BestModel selectBest(BestModel b, BestModel c);
 public:
-    
     // find matches of points between two images based on their descriptors
     void findmatches(const Image& img1, const Image& img2, double rho);
-
     //Samples 4 different matches and adds their coordinates to StartPoints and EndPoints vectors
     bool findSampling(std::mt19937& gen, std::vector<Eigen::Vector2d>& startPoints, std::vector<Eigen::Vector2d>& endPoints) const;
     //Updates the total trial limit by assessing the most inlier count from a homography and calculating the probability of a successful p
@@ -31,8 +35,7 @@ public:
     double reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d& startPoint, const Eigen::Vector2d& endPoint) const;
     //Returns true if there is a duplicate point in one image or a triplet that is almost collinear
     bool isSampleDegenerate(const std::vector<Eigen::Vector2d>& points) const;
-    
     // implement next
-    void compareImages();
+    bool compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError);
 };
 #endif
