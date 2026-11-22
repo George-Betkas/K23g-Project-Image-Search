@@ -26,6 +26,7 @@ SRCS = $(addprefix $(SRC_DIR)/, \
     Recall.cpp \
 	SVD.cpp \
 	DLT.cpp \
+    RANSAC.cpp \
 )
 
 # Object Files (mapped to the build directory)
