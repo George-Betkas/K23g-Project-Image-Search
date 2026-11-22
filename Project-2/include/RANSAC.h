@@ -24,6 +24,8 @@ private:
     DLT dlt;
     double computeMedian(std::vector<double>& errors) const;
     BestModel selectBest(BestModel b, BestModel c);
+    // refine the homography using inliers
+    bool refitHomography(const vector<size_t>& inlierIndices, double tau, Eigen::Matrix3d& H, int& Inliers, double&MedianError);
 public:
     // find matches of points between two images based on their descriptors
     void findmatches(const Image& img1, const Image& img2, double rho);
@@ -35,7 +37,7 @@ public:
     double reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d& startPoint, const Eigen::Vector2d& endPoint) const;
     //Returns true if there is a duplicate point in one image or a triplet that is almost collinear
     bool isSampleDegenerate(const std::vector<Eigen::Vector2d>& points) const;
-    // implement next
+    // compare images using ransac algorithm
     bool compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError);
 };
 #endif
