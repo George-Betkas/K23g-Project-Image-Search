@@ -1,7 +1,4 @@
 #include "../include/RANSAC.h"
-
-
-#include <algorithm>  
 #include <numeric>    
 #include <cmath>      
 #include <limits>     

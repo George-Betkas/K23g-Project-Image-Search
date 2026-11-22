@@ -1,3 +1,6 @@
+#ifndef RANSAC_H
+#define RANSAC_H
+
 #include "ImageVector.h"
 #include <vector>
 #include <Eigen/Dense>
@@ -10,6 +13,7 @@
 
 class RANSAC {
 private:
+    
     //For each match we store a point from image 1 and its corresponding point in image 2
     std::vector<std::pair<Eigen::Vector2d, Eigen::Vector2d>> matches; // Store matched points
 
@@ -32,3 +36,4 @@ public:
     // implement next
     void compareImages();
 };
+#endif
