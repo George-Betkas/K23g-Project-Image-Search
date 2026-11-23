@@ -29,6 +29,10 @@ private:
 public:
     // find matches of points between two images based on their descriptors
     void findmatches(const Image& img1, const Image& img2, double rho);
+
+    //Getter for returning the matches size that were found
+    size_t getMatchCount() const;
+
     //Samples 4 different matches and adds their coordinates to StartPoints and EndPoints vectors
     bool findSampling(std::mt19937& gen, std::vector<Eigen::Vector2d>& startPoints, std::vector<Eigen::Vector2d>& endPoints) const;
     //Updates the total trial limit by assessing the most inlier count from a homography and calculating the probability of a successful p

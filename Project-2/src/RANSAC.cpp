@@ -45,7 +45,11 @@ void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
     }
 }
 
-
+// Getter that returns the total number of matches
+size_t RANSAC::getMatchCount() const 
+{ 
+    return matches.size(); 
+}
 
 bool RANSAC::findSampling(mt19937& gen, vector<Eigen::Vector2d>& startPoints, vector<Eigen::Vector2d>& endPoints) const
 {
