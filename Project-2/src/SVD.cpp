@@ -7,7 +7,7 @@ using namespace std;
 bool SVD::computeNullSpace(const Eigen::MatrixXd& matrix, Eigen::VectorXd& h) const
 {
     // check if specifications of matrix are correct
-    if (matrix.cols() != 9){
+    if (matrix.cols() != 9 || !matrix.allFinite()){
         cerr << "Error: Wrong matrix size." << endl;
         return false;
     }
