@@ -88,6 +88,14 @@ void Image::CreateImageVector(const std::vector<Desc>& centroids)
     image_vector = histogram;
 }
 
+int Image::getWidth() const{
+    return width;
+}
+
+int Image::getHeight() const{
+    return height;
+}
+
 // Compute the euclidean distance between two vectors
 double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
     double sum = 0.0;
@@ -101,9 +109,17 @@ double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
 
 void Image::findSIFTdata(const string& imgPath)
 {
-
+    image_data.clear();
+    // keep width and height of the image
+    width = 0;
+    height = 0;
     Mat img = imread(imgPath, IMREAD_GRAYSCALE);
-    
+    // check if we read image sucessfully
+    if (img.empty()) {
+        return;
+    }
+    width = img.cols;
+    height = img.rows;
     Ptr<SIFT> sift = SIFT::create();
 
     vector<KeyPoint> imgKeypoints;
@@ -111,20 +127,23 @@ void Image::findSIFTdata(const string& imgPath)
     Mat imgDesc;
 
     sift->detectAndCompute(img, noArray(),imgKeypoints, imgDesc);
-
-    image_data.clear();
+    // check if we found descriptors
+    if (imgDesc.empty()) {
+        return;
+    }
     image_data.reserve(imgKeypoints.size());
 
     for(int i =0; i< imgDesc.rows; i++)
     {
         SiftData data;
-
-        data.coords.x() = imgKeypoints[i].pt.x;
-        data.coords.y() = imgKeypoints[i].pt.y;
-
+        // make coordinates double type with casting
+        data.coords.x() = static_cast<double>(imgKeypoints[i].pt.x);
+        data.coords.y() = static_cast<double>(imgKeypoints[i].pt.y);
+        // allocate memory space for the descriptors
+        data.descriptors.reserve(imgDesc.cols);
         for(int j=0; j<imgDesc.cols; j++)
         {
-            data.descriptors.push_back(imgDesc.at<double>(i,j));
+            data.descriptors.push_back(static_cast<double>(imgDesc.at<float>(i,j)));
         }
 
         image_data.push_back(data);

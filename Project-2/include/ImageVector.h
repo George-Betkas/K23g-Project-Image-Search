@@ -28,7 +28,8 @@ class Image {
 private:
     std::string image_id;
     std::vector<double> image_vector;
-    
+    int width = 0;
+    int height = 0;
     // type of image (HPatches or MIRFLICKR | validation or test)
     struct ImageType{ 
         std::string dataset;
@@ -63,7 +64,7 @@ public:
     std::string getDataset() const;
     std::string getKind() const;
     const std::vector<SiftData>& getImageData() const;
-
+    int getWidth() const;
+    int getHeight() const;
 };
-
 #endif
