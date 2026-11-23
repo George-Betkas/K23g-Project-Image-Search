@@ -167,12 +167,19 @@ int RANSAC::adaptiveLimit(int mostInliers, double p, int limit) const
 
     //We calculate the probability of all sampled matches are inliers
     double cleanSampleProb = pow(w, 4);
-
+    // check boundary values
+    if (cleanSampleProb == 1.0){
+        return 0;
+    }
+    // prevent division by zero
+    else if(cleanSampleProb == 0.0){
+        return limit; 
+    }
     //We get the most number of trials required for a successfull p probability
     double newLimit = ceil(log1p(-p) / log1p(-cleanSampleProb));
 
-    //In case the new limit is higher than the default one, we reject it
-    if (limit < newLimit)
+    //In case the new limit is higher than the default one or its infinity, we reject it
+    if (!isfinite(newLimit) || limit < newLimit)
         return limit;
 
     //Returns the new limit, casts it to int due to ceil() giving a double
@@ -263,6 +270,10 @@ bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Ei
 // compare the two images using the ransac algorithm
 bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
 {
+    // initialize output values
+    H.setIdentity();
+    inLiers = 0;
+    MedianError = -1.0;
     // find matches with the criterion of Lowe as well
     findmatches(img1, img2, rho);
     if (matches.size() < 4){
