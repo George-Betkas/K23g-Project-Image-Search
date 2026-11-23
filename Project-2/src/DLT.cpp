@@ -54,9 +54,14 @@ bool DLT::normalizePoints(const vector<Eigen::Vector2d>& startPoints, const vect
         de += sqrt(pow((endPoints[i].x() - nv), 2) + pow((endPoints[i].y() - nu), 2));
     }
     de /= dm;
+    // check if d values are valid and not close to zero
+    const double e = 1e-12;
+    if (ds <= e || de <= e){
+        return false;
+    }
     // compute s 
-    double sS = (ds > 0.0) ? (sqrt(2) / ds) : 1.0;
-    double sE = (de > 0.0) ? (sqrt(2) / de) : 1.0;    
+    double sS = sqrt(2) / ds;
+    double sE = sqrt(2) / de;
 
     // create the transformation matrices
     T = createT(nx, ny, sS);
@@ -111,7 +116,17 @@ bool DLT::computeHomography(const vector<Eigen::Vector2d>& startPoints, const ve
     H.row(0) << h(0), h(1), h(2);
     H.row(1) << h(3), h(4), h(5);
     H.row(2) << h(6), h(7), h(8);
+
+    // reject non invertible matrix(determinant close to 0) or matrix with Nan or infinity elements inside it
+    if (!H.allFinite() || abs(H.determinant()) < 1e-12){
+        return false;
+    }
      // denormalize the matrix using the provided transformation matrices
     H = Th.inverse() * H * T;
+
+    // check if H is still valid
+    if (!H.allFinite()){
+        return false;
+    }
     return true;
 }
