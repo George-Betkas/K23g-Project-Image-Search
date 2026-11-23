@@ -38,6 +38,6 @@ public:
     //Returns true if there is a duplicate point in one image or a triplet that is almost collinear
     bool isSampleDegenerate(const std::vector<Eigen::Vector2d>& points) const;
     // compare images using ransac algorithm
-    bool compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError);
+    bool compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError);
 };
 #endif

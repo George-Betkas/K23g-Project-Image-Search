@@ -256,7 +256,7 @@ bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Ei
 }
 
 // compare the two images using the ransac algorithm
-bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
 {
     // find matches with the criterion of Lowe as well
     findmatches(img1, img2, rho);
@@ -269,7 +269,7 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
     vector<Eigen::Vector2d> sampleStart;
     vector<Eigen::Vector2d> sampleEnd;
     for (int i = 1; i <= Tmax; i ++){
-        if (i > limit){
+        if (adaptive && i > limit){
             break;
         }
         // if sampling failed exit
@@ -309,7 +309,7 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
         best = selectBest(best, candidate);
         // recompute adaptive limit when inlier count increases
         size_t prevInliers = best.inliers.size();
-        if (best.inliers.size() > prevInliers) {
+        if (adaptive && best.inliers.size() > prevInliers) {
             limit = adaptiveLimit(static_cast<int>(best.inliers.size()), p, limit);
         }
     }
