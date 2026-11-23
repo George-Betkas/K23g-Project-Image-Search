@@ -192,7 +192,7 @@ double RANSAC::computeMedian(std::vector<double>& errors) const
 }
 
 // find the best model by comparing the validation, inliers count and median error if necessary
-RANSAC::BestModel RANSAC::selectBest(BestModel b, BestModel c){
+RANSAC::BestModel RANSAC::selectBest(const BestModel& b, const BestModel& c) const{
     if (!c.valid){
         return b;
     }

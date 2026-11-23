@@ -23,7 +23,7 @@ private:
     // dlt object
     DLT dlt;
     double computeMedian(std::vector<double>& errors) const;
-    BestModel selectBest(BestModel b, BestModel c);
+    BestModel selectBest(const BestModel& b, const BestModel& c) const;
     // refine the homography using inliers
     bool refitHomography(const std::vector<size_t>& inlierIndices, double tau, Eigen::Matrix3d& H, int& Inliers, double& MedianError);
 public:
