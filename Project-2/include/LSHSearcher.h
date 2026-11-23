@@ -54,7 +54,7 @@ public:
     void buildIndex(const std::vector<Image>& images);
     
     // search and return the vector with the top 10 closest images
-    std::vector<SearchResult> search(const std::vector<double>& query_vector, const std::vector<Image>& images);
+    std::vector<SearchResult> search(const std::vector<double>& query_vector, const std::vector<Image>& images, std::size_t C);
 };
 
 #endif

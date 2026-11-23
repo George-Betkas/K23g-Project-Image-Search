@@ -75,7 +75,7 @@ void LSHSearcher::buildIndex(const vector<Image>& images) {
 }
 
 // Search through potential candidates and return top 10 closest images
-vector<SearchResult> LSHSearcher::search(const vector<double>& query_vector, const vector<Image>& images) {
+vector<SearchResult> LSHSearcher::search(const vector<double>& query_vector, const vector<Image>& images, size_t C) {
     unordered_set<int> unique_candidates; // avoid computing Euclidean distance for the same image multiple times across other tables
 
     for (int i = 0; i < L; ++i) {
@@ -108,7 +108,7 @@ vector<SearchResult> LSHSearcher::search(const vector<double>& query_vector, con
     }
     //Sort only the top 10 closest images
     
-    size_t limit = min(results.size(), 10UL); // Limit to 10 results
+    size_t limit = min(results.size(), C); // Limit to 10 results
     partial_sort(results.begin(),results.begin() + limit,results.end());
     results.resize(limit); 
     

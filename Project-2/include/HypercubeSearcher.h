@@ -42,6 +42,6 @@ class HyperCubeSearcher{
         //make the hashing
         void buildIndex(const std::vector<Image>& images);
         // search and return the 10 closest images
-        std::vector<SearchResult> search(const std::vector<double>& query_vector, const std::vector<Image>& images);
+        std::vector<SearchResult> search(const std::vector<double>& query_vector, const std::vector<Image>& images, std::size_t C);
 };
 #endif

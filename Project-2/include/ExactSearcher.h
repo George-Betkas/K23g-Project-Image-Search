@@ -11,7 +11,7 @@ public:
     // store each image vector and their distance from our query vector 
     void store(const std::vector<double>& query_vector, const std::vector<Image>& images);  
     // search for the closest images to our query vector
-    std::vector<SearchResult> search();
+    std::vector<SearchResult> search(std::size_t C);
 };
 
 #endif

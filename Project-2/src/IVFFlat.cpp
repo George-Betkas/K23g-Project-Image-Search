@@ -83,7 +83,7 @@ void IVFFlatSearch::buildIndex(const vector<Image>& images)
     }
 }
 
-vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const vector<Image>& images) const
+vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const vector<Image>& images, size_t C) const
 {
     vector<SearchResult> results;
 
@@ -127,7 +127,7 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
         }
     }
     // Sort the entries based on distance and keep only the top 10 closest images
-    size_t limit = min(results.size(), 10UL);
+    size_t limit = min(results.size(), C);
     // use partial sort for sorting only the top 10 closest images
     partial_sort(results.begin(), results.begin() + limit, results.end());
     // keep only the top 10 closest images and discard the rest

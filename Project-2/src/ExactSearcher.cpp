@@ -15,9 +15,9 @@ void ExactSearcher::store(const vector<double>& query_vector, const vector<Image
     }
 }
 
-vector<SearchResult> ExactSearcher::search() {
+vector<SearchResult> ExactSearcher::search(size_t C) {
     // Sort the entries based on distance and keep only the top 10 closest images
-    size_t limit = min(entries.size(), 10UL); 
+    size_t limit = min(entries.size(), C); 
     // use partial sort for sorting only the top 10 closest images
     partial_sort(entries.begin(),entries.begin() + limit, entries.end());
     // keep only the top 10 closest images and discard the rest

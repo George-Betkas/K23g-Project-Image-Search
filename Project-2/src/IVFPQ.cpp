@@ -176,7 +176,7 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
 //Searches for the nearest IVF lists and ranks their images with the PQ distance
 //The query residual is compared with the PQ codewords through a lookup table and then
 //the stored codeword distances are summed
-vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vector<Image>& images) const
+vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vector<Image>& images, size_t C) const
 {
     //This vector will hold the candidate image IDs and distances
     vector<SearchResult> results;
@@ -295,7 +295,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
     }
 
     // Sort the entries based on distance and keep only the top 10 closest images
-    size_t limit = min(results.size(), 10UL);
+    size_t limit = min(results.size(), C);
     // use partial sort for sorting only the top 10 closest images
     partial_sort(results.begin(), results.begin() + limit, results.end());
     // keep only the top 10 closest images and discard the rest

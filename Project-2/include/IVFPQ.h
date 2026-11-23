@@ -26,7 +26,7 @@ class IVFPQSearch
         void buildIndex(const std::vector<Image>& images);
 
         //Searches selected lists and returns the nearest images
-        std::vector<SearchResult> search(const std::vector<double>& query, const std::vector<Image>& images) const;
+        std::vector<SearchResult> search(const std::vector<double>& query, const std::vector<Image>& images, std::size_t C) const;
     };
 
     

@@ -89,7 +89,7 @@ void HyperCubeSearcher::getHammingNeighbors(int query_vertex, int start, int hum
 }
 
 //search and return the top 10 closest images
-vector<SearchResult> HyperCubeSearcher::search(const vector<double>& query_vector, const vector<Image>& images){
+vector<SearchResult> HyperCubeSearcher::search(const vector<double>& query_vector, const vector<Image>& images, size_t C){
     // necessary limits for the search to stop
     int images_checked = 0;
     int probes_checked =  0;
@@ -117,7 +117,7 @@ vector<SearchResult> HyperCubeSearcher::search(const vector<double>& query_vecto
         }
     }
     // known procedure using partial sort, find and return closest 10 images (used in other algorithms as well)
-    size_t limit = min(results.size(), 10UL); // Limit to 10 results
+    size_t limit = min(results.size(), C); // Limit to 10 results
     partial_sort(results.begin(),results.begin() + limit,results.end());
     results.resize(limit); 
     
