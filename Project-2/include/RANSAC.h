@@ -25,7 +25,7 @@ private:
     double computeMedian(std::vector<double>& errors) const;
     BestModel selectBest(BestModel b, BestModel c);
     // refine the homography using inliers
-    bool refitHomography(const vector<size_t>& inlierIndices, double tau, Eigen::Matrix3d& H, int& Inliers, double&MedianError);
+    bool refitHomography(const std::vector<size_t>& inlierIndices, double tau, Eigen::Matrix3d& H, int& Inliers, double& MedianError);
 public:
     // find matches of points between two images based on their descriptors
     void findmatches(const Image& img1, const Image& img2, double rho);
