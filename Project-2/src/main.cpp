@@ -314,7 +314,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            results = lsh.search(queryVector, database);
+            results = lsh.search(queryVector, database, C);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -342,7 +342,7 @@ int main(int argc, char* argv[])
             // store query vector and distances from it and every other entry of database
             exact.store(queryVector, database);
             
-            results = exact.search();
+            results = exact.search(C);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -368,7 +368,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            results = cube.search(queryVector, database);
+            results = cube.search(queryVector, database, C);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -405,7 +405,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            results = ivf.search(queryVector, database);
+            results = ivf.search(queryVector, database, C);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -439,7 +439,7 @@ int main(int argc, char* argv[])
             //timestamp
             auto start = chrono::steady_clock::now();
 
-            results = ivfpq.search(queryVector, database);
+            results = ivfpq.search(queryVector, database, C);
 
             //timestamp
             auto end = chrono::steady_clock::now();
@@ -450,6 +450,9 @@ int main(int argc, char* argv[])
             searchTime.push_back(elapsedTime);
         }
     }
+
+    // Keep the initial ranking and rerank a copy
+    vector<vector<SearchResult>> afterResults = allResults;
     
     //Creates a vector with all the relevant images for every query
     vector<vector<string>> relevantImages;
@@ -474,25 +477,29 @@ int main(int argc, char* argv[])
     outFile << search_method << "\n\n";
 
     
+    mt19937 ransacGen(seed);
+
+
     for(size_t i = 0; i < queries.size(); i++)
     {
-        const Image& query = queries[i];
+        Image& query = queries[i];
 
         //We go through all the candidate images to get their path and keypoints/descriptors
-        for (size_t j=0; j<allResults[i].size(); j++)
+        for (size_t j=0; j<afterResults[i].size(); j++)
         {
             //Gets the j result for i query and locates the image in the database by it's id
-            const SearchResult& result = allResults[i][j];
+            SearchResult& result = afterResults[i][j];
 
             //Goes through the database images to find the result
             for(size_t k = 0; k < database.size(); k++)
             {
                 if(database[k].getImageId() == result.image_id)
                 {
-                    const Image& candidate = database[k];
+                    Image& candidate = database[k];
 
                     //Keeps the matches for this query-candidate pair
                     RANSAC ransac; //We make sure to use our class and cv's
+                    //ransac.compareImages(query, candidate, rho, tau, Tmax, p, ransacGen, result.H, result.inliers, result.medianError);
                     //estimations and find matching
 
                     break;
@@ -528,6 +535,10 @@ int main(int argc, char* argv[])
 
         double ap10 = APK(allResults[i], relevantImages[i], 10);
 
+        double afterRecall5 = RecallK(afterResults[i], relevantImages[i], 5);
+        double afterRecall10 = RecallK(afterResults[i], relevantImages[i], 10);
+        double afterAP10 = APK(afterResults[i], relevantImages[i], 10);
+
         //id the category from the query's sequence name
         string queryId = queries[i].getImageId();
 
@@ -553,9 +564,9 @@ int main(int argc, char* argv[])
         {
             outFile << "Rank-" << (j + 1) << ": " << allResults[i][j].image_id << "\n";
         }
-        outFile << "Recall@5: " << recall5 << "\n";
-        outFile << "Recall@10: " << recall10 << "\n";
-        outFile << "AP@10: " << ap10 << "\n\n";
+        outFile << "Before-Recall@5: " << recall5 << "\n";
+        outFile << "Before-Recall@10: " << recall10 << "\n";
+        outFile << "Before-AP@10: " << ap10 << "\n\n";
         
         
     }
@@ -566,6 +577,10 @@ int main(int argc, char* argv[])
     double meanRecall10 = MeanRecallK(allResults, relevantImages, 10);
     
     double meanAP10 = MeanAPK(allResults, relevantImages, 10);
+
+    double meanAfterRecall5 = MeanRecallK(afterResults, relevantImages, 5);
+    double meanAfterRecall10 = MeanRecallK(afterResults, relevantImages, 10);
+    double meanAfterAP10 = MeanAPK(afterResults, relevantImages, 10);
     
     double totalTime = 0.0;
     
@@ -582,9 +597,9 @@ int main(int argc, char* argv[])
     }   
     
     outFile << "\nOverall\n";
-    outFile << "Mean Recall@5: " << meanRecall5 << "\n";
-    outFile << "Mean Recall@10: " << meanRecall10 << "\n";
-    outFile << "mAP@10: " << meanAP10 << "\n";
+    outFile << "MeanBeforeRecall@5: " << meanRecall5 << "\n";
+    outFile << "MeanBeforeRecall@10: " << meanRecall10 << "\n";
+    outFile << "BeforemAP@10: " << meanAP10 << "\n";
     outFile << "Average query time: " << meanSearchTime << "\n";
     
     //Write the mean stats for the illumination queries
