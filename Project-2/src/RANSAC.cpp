@@ -310,10 +310,10 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
         // compute the Median and create the candidate model
         double currentMedian = computeMedian(currentErrors);
         BestModel candidate = {true, H_cand, currentInliers, currentMedian};
-        // get best model
-        best = selectBest(best, candidate);
         // recompute adaptive limit when inlier count increases
         size_t prevInliers = best.inliers.size();
+        // get best model
+        best = selectBest(best, candidate);
         if (adaptive && best.inliers.size() > prevInliers) {
             limit = adaptiveLimit(static_cast<int>(best.inliers.size()), p, limit);
         }
