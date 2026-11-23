@@ -9,8 +9,13 @@ using namespace std;
 
 // find matches of points between two images based on their descriptors
 void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
-    const auto img1data= img1.getImageData();
-    const auto img2data= img2.getImageData();
+    matches.clear();
+    const auto& img1data= img1.getImageData();
+    const auto& img2data= img2.getImageData();
+    // check if we have at least two points
+    if (img2data.size() < 2){
+        return ;
+    }
     for (auto i = img1data.begin(); i != img1data.end(); i++) {
         // initialize with infinity the minimum distances
         double min1  = std::numeric_limits<double>::max();
