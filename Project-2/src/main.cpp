@@ -125,16 +125,16 @@ int main(int argc, char* argv[])
             C = atoi(argv[++i]);
         }
         else if (arg == "-rho") {
-            rho = atoi(argv[++i]);
+            rho = stod(argv[++i]);
         }
         else if (arg == "-tau") {
-            tau = atoi(argv[++i]);
+            tau = stod(argv[++i]);
         }
         else if (arg == "-T") {
             Tmax = atoi(argv[++i]);
         }
         else if (arg == "-p") {
-            p = atoi(argv[++i]);
+            p = stod(argv[++i]);
         }
         else if (arg == "-adaptive") {
             adaptive = atoi(argv[++i]);
@@ -169,6 +169,35 @@ int main(int argc, char* argv[])
             database.clear();
         }
     }
+
+    //We extract the SIFT descriptors and Keypoints for each query
+    for(size_t i = 0; i< queries.size(); i++)
+    {
+        fs::path path = fs::path(hpFile) / (queries[i].getImageId() + ".ppm");
+        queries[i].findSIFTdata(path.string());
+    }
+
+    //We extract the same SIFT data for each database image
+    for(size_t i = 0; i< database.size(); i++)
+    {
+        Image& img = database[i];
+        fs::path path;
+
+        //We check if the image belongs to MIRFLICKR from the extension
+        if(fs::path(img.getImageId()).extension() == ".jpg")
+        {
+            path = fs::path(mirFile) / img.getImageId();
+        }
+        else
+        {
+            path = fs::path(hpFile) / (img.getImageId() + ".ppm");
+        }
+
+        //We save the SIFT data to the image
+        img.findSIFTdata(path.string());
+    }
+
+
 
     // if we cant find the cache then create it from scratch
     if (!loadedFromCache)
@@ -237,8 +266,7 @@ int main(int argc, char* argv[])
                 // create the image object for each of the entries that we encounter
                 string imageId = seq.GetName() + "/" + to_string(img_num);
                 Image img(imageId, "hpatches", given_set);
-                img.findSIFTdata(imgPath.string());
-
+                
                 // check for empty descriptors
                 if (img.getImageData().empty())
                 {
@@ -270,8 +298,6 @@ int main(int argc, char* argv[])
             }
 
             Image img(imgPath.filename().string(), "mirflickr", "distractor");
-            img.findSIFTdata(imgPath.string());
-
             if (img.getImageData().empty())
             {
                 continue;
@@ -473,10 +499,9 @@ int main(int argc, char* argv[])
     }
     outFile << search_method << "\n\n";
 
-    
+    //Seeds the generator to use it for the RANSAC samples
     mt19937 ransacGen(seed);
-    
-       
+    //We will store the results for each query in this vector of Candidates
     vector<vector<Candidate>> verifiedCandidates(queries.size());
 
     for(size_t i = 0; i < queries.size(); i++)
@@ -495,25 +520,23 @@ int main(int argc, char* argv[])
                 if(database[k].getImageId() == result.image_id)
                 {
                     Image& candidate = database[k];
+                    //Keeps the search result along with the inliers and median error
                     Candidate checked{result, 0, -1.0};
-                    //Keeps the matches for this query-candidate pair
                     RANSAC ransac; //We make sure to use our class and cv's
                     Eigen::Matrix3d H;
                     
-                    if(!ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr))
-                    {
-                        cout<< "returned false" << endl;
-                        continue;
-                    }
-                    //estimations and find matching
+                    //We match the descriptors and estimate the H homography for the query-candidate pair
+                    //Then it stores the inlier count and median error in checked
+                    ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr))
+                    //We keep every candidate
                     verifiedCandidates[i].push_back(checked);
-
+                    //Stops scannind the database cause we found the said id
                     break;
 
                 }
             }
         }
-
+        //Ranks the querys candidates by inlier count or using the median error when they are equal
         rerankCandidates(verifiedCandidates[i], afterResults[i]);
 
     }
@@ -631,6 +654,8 @@ int main(int argc, char* argv[])
     outFile << "MeanAfterRecall@5: "   << meanAfterRecall5 << endl;
     outFile << "MeanAfterRecall@10: "  << meanAfterRecall10 << endl;
     outFile << "MeanAfterMAP@10: "     << meanAfterAP10 << endl;
+    outFile << "AverageTime: "     << meanSearchTime << endl;
+
     
     //Write the mean stats for the illumination queries
     if(i_count > 0)
