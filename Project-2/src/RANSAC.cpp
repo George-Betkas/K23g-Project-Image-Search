@@ -43,12 +43,13 @@ void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
             matches.push_back(std::make_pair(i->coords, best_j->coords));
         }
     }
+    matches_count = matches.size();
 }
 
 // Getter that returns the total number of matches
 size_t RANSAC::getMatchCount() const 
 { 
-    return matches.size(); 
+    return matches_count;
 }
 
 bool RANSAC::findSampling(mt19937& gen, vector<Eigen::Vector2d>& startPoints, vector<Eigen::Vector2d>& endPoints) const
@@ -280,7 +281,7 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
     MedianError = -1.0;
     // find matches with the criterion of Lowe as well
     findmatches(img1, img2, rho);
-    if (matches.size() < 4){
+    if (getMatchCount() < 4){
         cerr << "RANSAC error: Few match sizes" << endl;
         return false;
     }
@@ -336,6 +337,7 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
     // fail if no valid homography was found or the inliers were less than 4
     if (!best.valid || best.inliers.size() < 4){
             cerr << "error: RANSAC failed" << endl;
+            cout << best.inliers.size() << endl;
             return false;
     }
     // Refit homography using all inliers of the best model

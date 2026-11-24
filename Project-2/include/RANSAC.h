@@ -20,6 +20,7 @@ private:
     };
     //For each match we store a point from image 1 and its corresponding point in image 2
     std::vector<std::pair<Eigen::Vector2d, Eigen::Vector2d>> matches; // Store matched points
+    int matches_count;
     // dlt object
     DLT dlt;
     double computeMedian(std::vector<double>& errors) const;
