@@ -527,7 +527,7 @@ int main(int argc, char* argv[])
                     
                     //We match the descriptors and estimate the H homography for the query-candidate pair
                     //Then it stores the inlier count and median error in checked
-                    ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr))
+                    ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr);
                     //We keep every candidate
                     verifiedCandidates[i].push_back(checked);
                     //Stops scannind the database cause we found the said id
