@@ -237,7 +237,6 @@ int main(int argc, char* argv[])
                 // create the image object for each of the entries that we encounter
                 string imageId = seq.GetName() + "/" + to_string(img_num);
                 Image img(imageId, "hpatches", given_set);
-
                 img.findSIFTdata(imgPath.string());
 
                 // check for empty descriptors
@@ -260,8 +259,6 @@ int main(int argc, char* argv[])
 
             }
         }
-
-        // Προσθήκη D εικόνων distractor από το mirflickr στο database
         int validImg = 0;
         for (int id = 1; id <= 25000 && validImg < D; id++)
         {
@@ -478,7 +475,9 @@ int main(int argc, char* argv[])
 
     
     mt19937 ransacGen(seed);
-
+    
+       
+    vector<vector<Candidate>> verifiedCandidates(queries.size());
 
     for(size_t i = 0; i < queries.size(); i++)
     {
@@ -496,17 +495,26 @@ int main(int argc, char* argv[])
                 if(database[k].getImageId() == result.image_id)
                 {
                     Image& candidate = database[k];
-
+                    Candidate checked{result, 0, -1.0};
                     //Keeps the matches for this query-candidate pair
                     RANSAC ransac; //We make sure to use our class and cv's
-                    //ransac.compareImages(query, candidate, rho, tau, Tmax, p, ransacGen, result.H, result.inliers, result.medianError);
+                    Eigen::Matrix3d H;
+                    
+                    if(!ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr))
+                    {
+                        cout<< "returned false" << endl;
+                        continue;
+                    }
                     //estimations and find matching
+                    verifiedCandidates[i].push_back(checked);
 
                     break;
 
                 }
             }
         }
+
+        rerankCandidates(verifiedCandidates[i], afterResults[i]);
 
     }
 
@@ -530,9 +538,7 @@ int main(int argc, char* argv[])
         outFile << "Query: " << queries[i].getImageId() << "\n";
 
         double recall5 = RecallK(allResults[i], relevantImages[i], 5);
-
         double recall10 = RecallK(allResults[i], relevantImages[i], 10);
-
         double ap10 = APK(allResults[i], relevantImages[i], 10);
 
         double afterRecall5 = RecallK(afterResults[i], relevantImages[i], 5);
@@ -560,22 +566,44 @@ int main(int argc, char* argv[])
         }
 
 
-        for (size_t j = 0; j < allResults[i].size(); j++)
+        outFile << "Candidates: " << allResults[i].size() << endl;
+
+        for (size_t j = 0; j < allResults[i].size() && j < 10; j++)
         {
-            outFile << "Rank-" << (j + 1) << ": " << allResults[i][j].image_id << "\n";
+            outFile << "Before-Rank-" << j + 1 << ": "<< allResults[i][j].image_id << endl;
         }
-        outFile << "Before-Recall@5: " << recall5 << "\n";
-        outFile << "Before-Recall@10: " << recall10 << "\n";
-        outFile << "Before-AP@10: " << ap10 << "\n\n";
+
+        // First 10 images after RANSAC 
+        for (size_t j = 0; j < verifiedCandidates[i].size() && j < 10; j++)
+        {
+            const Candidate& checked = verifiedCandidates[i][j];
+
+            outFile << "After-Rank-" << j + 1 << ": "<< checked.result.image_id << endl;
+            outFile << "After-Inliers-" << j + 1 << ": "<< checked.inliers << endl;
+            outFile << "After-MedianError-" << j + 1 << ": ";
+            if (checked.medianErr >= 0.0)
+            {
+                outFile << checked.medianErr << endl;
+            }
+            else
+            {
+                outFile << "NA"<<endl;
+            }
+        }
+
+        outFile << "Before-Recall@5: "<< recall5 << endl;
+        outFile << "Before-Recall@10: "<< recall10 << endl;
+        outFile << "Before-AP@10: " << ap10 << endl;
+        outFile << "After-Recall@5: " << afterRecall5 << endl;
+        outFile << "After-Recall@10: "<< afterRecall10 << endl;
+        outFile << "After-AP@10: "<< afterAP10 << endl;
         
         
     }
     
     //We then calculate the average of said values in all the queries
     double meanRecall5 = MeanRecallK(allResults, relevantImages, 5);
-    
     double meanRecall10 = MeanRecallK(allResults, relevantImages, 10);
-    
     double meanAP10 = MeanAPK(allResults, relevantImages, 10);
 
     double meanAfterRecall5 = MeanRecallK(afterResults, relevantImages, 5);
@@ -597,10 +625,12 @@ int main(int argc, char* argv[])
     }   
     
     outFile << "\nOverall\n";
-    outFile << "MeanBeforeRecall@5: " << meanRecall5 << "\n";
-    outFile << "MeanBeforeRecall@10: " << meanRecall10 << "\n";
-    outFile << "BeforemAP@10: " << meanAP10 << "\n";
-    outFile << "Average query time: " << meanSearchTime << "\n";
+    outFile << "MeanBeforeRecall@5: "  << meanRecall5 << endl;
+    outFile << "MeanBeforeRecall@10: " << meanRecall10 << endl;
+    outFile << "MeanBeforeMAP@10: "    << meanAP10 << endl;
+    outFile << "MeanAfterRecall@5: "   << meanAfterRecall5 << endl;
+    outFile << "MeanAfterRecall@10: "  << meanAfterRecall10 << endl;
+    outFile << "MeanAfterMAP@10: "     << meanAfterAP10 << endl;
     
     //Write the mean stats for the illumination queries
     if(i_count > 0)

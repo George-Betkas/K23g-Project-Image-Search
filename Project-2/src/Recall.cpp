@@ -147,3 +147,25 @@ double MeanAPK(const vector<vector<SearchResult>>& allResults, const vector<vect
 
     return sum / allResults.size();
 }
+
+//helper func
+static bool comesFirst(const Candidate& a, const Candidate& b)
+{
+    if (a.inliers == b.inliers)
+    {
+        return a.medianErr < b.medianErr;
+    }
+
+    return a.inliers > b.inliers;
+}
+
+void rerankCandidates(std::vector<Candidate>& candidates,std::vector<SearchResult>& results)
+{
+    std::stable_sort(candidates.begin(), candidates.end(), comesFirst);
+    results.clear();
+
+    for (size_t j = 0; j < candidates.size(); j++)
+    {
+        results.push_back(candidates[j].result);
+    }
+}
