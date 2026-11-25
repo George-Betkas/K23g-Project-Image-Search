@@ -65,6 +65,16 @@ const vector<SiftData>& Image::getImageData() const
     return image_data;
 }
 
+// Compute the euclidean distance between two vectors
+double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
+    double sum = 0.0;
+    for (size_t i = 0; i < v1.size(); i++) {
+        double diff = v1[i] - v2[i];
+        sum += diff * diff;
+    }   
+    return sqrt(sum);
+}
+
 void Image::CreateImageVector(const vector<vector<double>>& centroids)
 {
     // initialization of the histogram with zeros
@@ -86,7 +96,7 @@ void Image::CreateImageVector(const vector<vector<double>>& centroids)
 
         for(size_t c=1; c<centroids.size(); c++)
         {
-            if(distance(descriptor,centroids[c])<distance(descriptor, centroids[closest]))
+            if(euclidean_distance(descriptor,centroids[c])<euclidean_distance(descriptor, centroids[closest]))
             {
                 closest = c;
 
@@ -116,19 +126,6 @@ int Image::getHeight() const{
     return height;
 }
 
-
-
-// Compute the euclidean distance between two vectors
-double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
-    double sum = 0.0;
-    for (size_t i = 0; i < v1.size(); i++) {
-        double diff = v1[i] - v2[i];
-        sum += diff * diff;
-    }   
-    return sqrt(sum);
-}
-
-
 void Image::findSIFTdata(const string& imgPath)
 {
     image_data.clear();
@@ -142,7 +139,7 @@ void Image::findSIFTdata(const string& imgPath)
     }
     width = img.cols;
     height = img.rows;
-    Ptr<SIFT> sift = SIFT::create();
+    static Ptr<SIFT> sift = SIFT::create();
 
     vector<KeyPoint> imgKeypoints;
 

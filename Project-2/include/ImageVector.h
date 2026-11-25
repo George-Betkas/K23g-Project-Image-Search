@@ -71,9 +71,7 @@ public:
     std::string getDataset() const;
     std::string getKind() const;
     const std::vector<SiftData>& getImageData() const;
-    std::vector<std::vector<double>> GetImageDescriptors() const;
     int getWidth() const;
     int getHeight() const;
-
 };
 #endif
