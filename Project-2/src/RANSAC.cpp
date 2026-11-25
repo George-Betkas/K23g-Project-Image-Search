@@ -9,38 +9,66 @@ using namespace std;
 
 // find matches of points between two images based on their descriptors
 void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
+    // clear matches and reset counter for new pair of images
     matches.clear();
-    const auto& img1data= img1.getImageData();
-    const auto& img2data= img2.getImageData();
-    // check if we have at least two points
-    if (img2data.size() < 2){
-        return ;
-    }
-    for (auto i = img1data.begin(); i != img1data.end(); i++) {
-        // initialize with infinity the minimum distances
-        double min1  = std::numeric_limits<double>::max();
-        double min2 =  std::numeric_limits<double>::max();
+    matches_count = 0;
+    // get image data
+    const auto& img1data = img1.getImageData();
+    const auto& img2data = img2.getImageData();
 
-        auto best_j = img2data.end();
-        const auto& desc1 = i->descriptors;
-        for (auto j = img2data.begin(); j != img2data.end(); j++) {
-            const auto& desc2 = j->descriptors;
-            // compute euclidean distance between descriptors
-            double distance = euclidean_distance(desc1, desc2);
-            if (distance < min1){
+    // keep size of image data from each image
+    const size_t n1 = img1data.size();
+    const size_t n2 = img2data.size();
+
+    // if we dont have at least one point in the first and 2 in the second return
+    if (n1 == 0 || n2 < 2){
+        return;
+    }
+    // we use a dynamic 2d matrix with row major property
+    using RowMatrixXd = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
+    // make one for the first and another for the second image
+    RowMatrixXd A(n1, 128), B(n2, 128);
+    // save to the matrices each descriptor at each row of the matrix
+    for (size_t i = 0; i < n1; i++){
+        A.row(i) = Eigen::Map<const Eigen::RowVectorXd>(img1data[i].descriptors.data(), 128);
+    }
+    for (size_t i = 0; i < n2; i++){
+        B.row(i) = Eigen::Map<const Eigen::RowVectorXd>(img2data[i].descriptors.data(), 128);
+    }
+    // keep in column vectors the squared euclidean norm for each descriptor in each row of the matrix images
+    const Eigen::VectorXd a2 = A.rowwise().squaredNorm();
+    const Eigen::VectorXd b2 = B.rowwise().squaredNorm();
+
+    // Compute all dot products (a_i . b_j) via matrix multiplication
+    const RowMatrixXd dot = A * B.transpose();
+
+    // criterion of Lowe now needs the squared rho, because we avoid the square root version
+    const double rho2 = rho * rho;
+    for (size_t i = 0; i < n1; ++i) {
+        double min1 = std::numeric_limits<double>::max();
+        double min2 = std::numeric_limits<double>::max();
+        size_t best_j = n2;
+
+        const double av2 = a2(i);
+        // compute the dot product
+        const double* dotRow = dot.row(i).data();
+
+        for (size_t j = 0; j < n2; ++j) {
+            const double bv2 = b2(j);
+            // using formula for faster computations: ||a_i - b_j||^2 = ||a_i||^2 + ||b_j||^2 - 2 * (a_i . b_j)
+            const double d = max(0.0, av2 + bv2 - 2.0 * dotRow[j]); // avoid negative value if descriptors are identical and result might not be exactly zero
+            if (d < min1) {
                 min2 = min1;
-                min1 = distance;
-                best_j = j; //keep coordinate of best match 
-            } 
-            else if (distance < min2){
-                min2 = distance;
+                min1 = d;
+                best_j = j;
+            } else if (d < min2) {
+                min2 = d;
             }
         }
-        // successful finish and Lowe criterion
-        if (best_j != img2data.end() && min1 < rho * min2) {
-            // If the ratio of the closest distance to the second closest distance is below a certain threshold,
-            // consider this a valid match and add it to the list of matches.
-            matches.push_back(std::make_pair(i->coords, best_j->coords));
+
+        // Lowe's ratio test in squared form
+        if (best_j < n2 && min1 < rho2 * min2){
+            matches.push_back(make_pair(img1data[i].coords, img2data[best_j].coords));
         }
     }
     matches_count = matches.size();
@@ -64,15 +92,18 @@ bool RANSAC::findSampling(mt19937& gen, vector<Eigen::Vector2d>& startPoints, ve
         return false;
     }
 
-    //We create an index for each match and we shuffle them
-    vector<int> indices(matches.size());
-    iota(indices.begin(), indices.end(), 0);
-    shuffle(indices.begin(), indices.end(), gen);
+    uniform_int_distribution<size_t> pick(0, matches.size() - 1);
+    size_t selected[4];
 
-    //We keep the first 4 matches
-    for(int i=0; i<4; i++)
-    {
-        int index = indices[i];
+    for (int i = 0; i < 4; i++) {
+        size_t index;
+
+        // Draw again if this match was already selected.
+        do {
+            index = pick(gen);
+        } while (find(selected, selected + i, index) != selected + i);
+
+        selected[i] = index;
         startPoints.push_back(matches[index].first);
         endPoints.push_back(matches[index].second);
     }
@@ -336,8 +367,6 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
     }
     // fail if no valid homography was found or the inliers were less than 4
     if (!best.valid || best.inliers.size() < 4){
-            cerr << "error: RANSAC failed" << endl;
-            cout << best.inliers.size() << endl;
             return false;
     }
     // Refit homography using all inliers of the best model
