@@ -14,6 +14,7 @@
 #include "../include/RANSAC.h"
 #include <filesystem>
 #include <chrono>
+#include <unordered_map>
 
 
 #define ERROR -1
@@ -148,10 +149,10 @@ int main(int argc, char* argv[])
     // Creation of the database and queries
     vector<Image> database;
     vector<Image> queries;
-    vector<Image> hPatches;
 
-    // create directory if it doesnt exist already
+    // create directories if they dont exist already
     fs::create_directories("data/cache");
+    fs::create_directories("data/sift");
     //check if specific bovwcache file exists with the necessary arguments
     string bovwCacheFile = "data/cache/bovw_" + given_set + "_v" + to_string(vocab) + "_S" + to_string(S) + "_D" + to_string(D) + "_seed" + to_string(seed) + ".txt";
 
@@ -197,14 +198,12 @@ int main(int argc, char* argv[])
             }
         }
         mt19937 gen(seed);
-        cv::Ptr<cv::SIFT> sift = cv::SIFT::create();
         // if centroids is empty then we have to train kmeans
         if (centroids.empty())
         {
             // Get random S SIFT descriptors from training set of HPatches
             cout << "Get SIFT descriptors from training set HPatches" << endl;
-            vector<vector<double>> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen, hPatches);
-            hPatches.clear();
+            vector<vector<double>> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, gen, "data/sift", recompute);
             cout << "Train Kmeans with K=" << vocab << endl;
             KResult kRes = runKMeans(trainDescs, vocab, seed);
             centroids = kRes.centroids;
@@ -234,15 +233,12 @@ int main(int argc, char* argv[])
             // images that we want have the names (1 till 6)
             for (int img_num = 1; img_num <= 6; img_num++)
             {
-                string imgName = to_string(img_num) + ".ppm";
-                fs::path imgPath = seqPath / imgName;
-
                 // create the image object for each of the entries that we encounter
                 string imageId = seq.GetName() + "/" + to_string(img_num);
                 Image img(imageId, "hpatches", given_set);
 
-                // check for empty descriptors
-                if (img.getImageData().empty())
+                // make sure we have found and stored image data
+                if (!EnsureSiftLoaded(img, hpFile, mirFile, "data/sift", recompute))
                 {
                     continue;
                 }
@@ -272,7 +268,8 @@ int main(int argc, char* argv[])
             }
 
             Image img(imgPath.filename().string(), "mirflickr", "distractor");
-            if (img.getImageData().empty())
+            // do the same for the mirflickr dataset, ensure we have saved descriptors and have image data available
+            if (!EnsureSiftLoaded(img, hpFile, mirFile, "data/sift", recompute))
             {
                 continue;
             }
@@ -473,6 +470,30 @@ int main(int argc, char* argv[])
     }
     outFile << search_method << "\n\n";
 
+    // map image id to index for faster lookups O(1) complexity
+    unordered_map<string, size_t> dbIndex;
+    dbIndex.reserve(database.size());
+    for (size_t k = 0; k < database.size(); k++)
+    {
+        dbIndex[database[k].getImageId()] = k;
+    }
+
+    // Extract SIFT only for queries and their retrieved candidates if not already loaded
+    for (size_t i = 0; i < queries.size(); i++)
+    {
+        EnsureSiftLoaded(queries[i], hpFile, mirFile, "data/sift", false);
+
+        for (size_t j = 0; j < afterResults[i].size(); j++)
+        {
+            auto entry = dbIndex.find(afterResults[i][j].image_id);
+            // check if entry is valid
+            if (entry != dbIndex.end())
+            {
+                EnsureSiftLoaded(database[entry->second], hpFile, mirFile, "data/sift", false);
+            }
+        }
+    }
+
     //Seeds the generator to use it for the RANSAC samples
     mt19937 ransacGen(seed);
     //We will store the results for each query in this vector of Candidates
@@ -487,27 +508,22 @@ int main(int argc, char* argv[])
         {
             //Gets the j result for i query and locates the image in the database by it's id
             SearchResult& result = afterResults[i][j];
-
-            //Goes through the database images to find the result
-            for(size_t k = 0; k < database.size(); k++)
+            // find database entry faster with O(1) lookup in the map
+            auto entry = dbIndex.find(result.image_id);
+            // ensure we found a valid index of a database entry
+            if(entry != dbIndex.end())
             {
-                if(database[k].getImageId() == result.image_id)
-                {
-                    //Keeps the search result along with the inliers and median error
-                    Candidate checked{result, 0, -1.0};
-                    RANSAC ransac; //We make sure to use our class and cv's
-                    Eigen::Matrix3d H;
-                    Image& candidate = database[k];
-                    
-                    //We match the descriptors and estimate the H homography for the query-candidate pair
-                    //Then it stores the inlier count and median error in checked
-                    ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr);
-                    //We keep every candidate
-                    verifiedCandidates[i].push_back(checked);
-                    //Stops scannind the database cause we found the said id
-                    break;
-
-                }
+                //Keeps the search result along with the inliers and median error
+                Candidate checked{result, 0, -1.0};
+                RANSAC ransac; //We make sure to use our class and cv's
+                Eigen::Matrix3d H;
+                Image& candidate = database[entry->second];
+                
+                //We match the descriptors and estimate the H homography for the query-candidate pair
+                //Then it stores the inlier count and median error in checked
+                ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr);
+                //We keep every candidate
+                verifiedCandidates[i].push_back(checked);
             }
         }
         //Ranks the querys candidates by inlier count or using the median error when they are equal
