@@ -9,10 +9,26 @@ using namespace std;
 using namespace cv;
 namespace fs = filesystem;
 
-// function to extract SIFT descriptors from the HPatches training set
-vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>& sift, std::mt19937& gen)
+
+bool FindHPatchesImage(const string& imageId, const vector<Image>& hPatches, Image& img)
 {
-    vector<Desc> points;
+    for(size_t i = 0; i < hPatches.size(); i++)
+    {
+        if(hPatches[i].getImageId() == imageId)
+        {
+            img = hPatches[i];
+            return true;
+        }
+    }
+
+    return false;
+
+}
+
+// function to extract SIFT descriptors from the HPatches training set
+vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>& sift, mt19937& gen, const vector<Image>& hPatches)
+{
+    vector<vector<double>> points;
     if(S<=0) return points;
 
     for(int i=0; i<GetSplitSize(); i++)
@@ -26,15 +42,15 @@ vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>
         }
         fs::path seqPath = fs::path(root) / seq.GetName();
 
-
         if(!fs::exists(seqPath) || !fs::is_directory(seqPath))
         {
             cerr << "Could not open directory: "<< seqPath << endl;
             continue;
         }
-
+        
+        
         vector<fs::path> imgPaths;
-
+        
         for(const auto& entry : fs::directory_iterator(seqPath))
         {
             if(entry.is_regular_file() && entry.path().extension() == ".ppm")
@@ -42,13 +58,24 @@ vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>
                 imgPaths.push_back(entry.path());
             }
         }
-
+        
         sort(imgPaths.begin(), imgPaths.end());
-
+        
         for(const fs::path& imgPath : imgPaths)
         {
             Image img(seq.GetName(), "HPatches", "train");
-            vector<Desc> imgDescs = GetImageDescriptors(imgPath.string(), sift);
+            
+            if(!FindHPatchesImage(imgPath, hPatches, img) || img.getImageData().empty())
+            {
+                img.findSIFTdata(imgPath.string());
+            }
+            const auto& data = img.getImageData();
+            vector<vector<double>> imgDescs;
+
+            for (size_t i = 0; i < data.size(); i++) {
+                imgDescs.push_back(data[i].descriptors);
+            }
+            
 
             //Shuffles the indices to get up to S random descriptors per image.
             vector<int> indices(imgDescs.size());
@@ -66,40 +93,6 @@ vector<Desc> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>
     return points;
 }
 
-// function to extract SIFT descriptors from a single image
-vector<Desc> GetImageDescriptors(const string& imgPath, Ptr<SIFT>& sift)
-{
-    Mat img = imread(imgPath, IMREAD_GRAYSCALE);
-    vector<Desc> res;
-
-    if(img.empty())
-    {
-        cout << "Could not Open:" << imgPath << endl;
-        return res;
-
-    }
-
-    vector<KeyPoint> keyPoints;
-    Mat descriptors;
-
-    sift->detectAndCompute(img, noArray(), keyPoints, descriptors);
-
-
-    // puts all descriptors into a vector of Desc struct
-    for(int r=0; r<descriptors.rows; r++)
-    {
-        Desc descriptor;
-        descriptor.values.reserve(descriptors.cols);
-        for(int c=0; c<descriptors.cols; c++)
-        {
-            descriptor.values.push_back(descriptors.at<float>(r,c));
-        }
-
-        res.push_back(descriptor);
-    }
-
-    return res;
-}
 
 // save in a txt file the cache of the BoVW
 bool SaveBoVWCacheTxt(const string& cachePath, const vector<Image>& queries, const vector<Image>& database, const string& given_set)

@@ -5,12 +5,13 @@
 #include <opencv2/opencv.hpp>
 #include <fstream>
 #include <random>
+#include <string>
+#include <vector>
 
-std::vector<Desc> GetHPatchesTrainingDescriptors(const std::string& root, int S, cv::Ptr<cv::SIFT>& sift, std::mt19937& gen);
-std::vector<Desc> GetImageDescriptors(const std::string& imgPath, cv::Ptr<cv::SIFT>& sift);
+std::vector<std::vector<double>> GetHPatchesTrainingDescriptors(const std::string& root, int S, cv::Ptr<cv::SIFT>& sift, std::mt19937& gen, const std::vector<Image>& hPatches);
 
-// necessary functions for saving and loading cache BoVW .txt files
-bool SaveBoVWCacheTxt(const string& cachePath, const vector<Image>& queries, const vector<Image>& database, const string& given_set);
-bool LoadBoVWCacheTxt(const string& cachePath, vector<Image>& queries, vector<Image>& database);
+// BoVW-only cache (.txt)
+bool SaveBoVWCacheTxt(const std::string& cachePath, const std::vector<Image>& queries, const std::vector<Image>& database);
+bool LoadBoVWCacheTxt(const std::string& cachePath, std::vector<Image>& queries, std::vector<Image>& database);
 
 #endif
