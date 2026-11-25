@@ -11,7 +11,7 @@
 std::vector<std::vector<double>> GetHPatchesTrainingDescriptors(const std::string& root, int S, cv::Ptr<cv::SIFT>& sift, std::mt19937& gen, const std::vector<Image>& hPatches);
 
 // BoVW-only cache (.txt)
-bool SaveBoVWCacheTxt(const std::string& cachePath, const std::vector<Image>& queries, const std::vector<Image>& database);
+bool SaveBoVWCacheTxt(const std::string& cachePath, const std::vector<Image>& queries, const std::vector<Image>& database, const std::string& given_set);
 bool LoadBoVWCacheTxt(const std::string& cachePath, std::vector<Image>& queries, std::vector<Image>& database);
 
 #endif
