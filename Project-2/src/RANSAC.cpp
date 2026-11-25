@@ -313,7 +313,6 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
     // find matches with the criterion of Lowe as well
     findmatches(img1, img2, rho);
     if (getMatchCount() < 4){
-        cerr << "RANSAC error: Few match sizes" << endl;
         return false;
     }
     BestModel best;
