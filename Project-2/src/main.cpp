@@ -148,6 +148,7 @@ int main(int argc, char* argv[])
     // Creation of the database and queries
     vector<Image> database;
     vector<Image> queries;
+    vector<Image> hPatches;
 
     // create directory if it doesnt exist already
     fs::create_directories("data/cache");
@@ -170,35 +171,8 @@ int main(int argc, char* argv[])
         }
     }
 
-    //We extract the SIFT descriptors and Keypoints for each query
-    for(size_t i = 0; i< queries.size(); i++)
-    {
-        fs::path path = fs::path(hpFile) / (queries[i].getImageId() + ".ppm");
-        queries[i].findSIFTdata(path.string());
-    }
-
-    //We extract the same SIFT data for each database image
-    for(size_t i = 0; i< database.size(); i++)
-    {
-        Image& img = database[i];
-        fs::path path;
-
-        //We check if the image belongs to MIRFLICKR from the extension
-        if(fs::path(img.getImageId()).extension() == ".jpg")
-        {
-            path = fs::path(mirFile) / img.getImageId();
-        }
-        else
-        {
-            path = fs::path(hpFile) / (img.getImageId() + ".ppm");
-        }
-
-        //We save the SIFT data to the image
-        img.findSIFTdata(path.string());
-    }
-
-
-
+    
+    
     // if we cant find the cache then create it from scratch
     if (!loadedFromCache)
     {
@@ -211,7 +185,7 @@ int main(int argc, char* argv[])
         // Define a cache filename based on vocabulary size, S, and seed
         fs::create_directories("data/centroids");
         string centroidFile = "data/centroids/centroids_v" + to_string(vocab) + "_S" + to_string(S) + "_seed" + to_string(seed) + ".txt";
-        vector<Desc> centroids;
+        vector<vector<double>> centroids;
 
         // if there is already the centroid file load it in our vector
         if (fs::exists(centroidFile) && !recompute) // && recompute == false
@@ -229,8 +203,8 @@ int main(int argc, char* argv[])
         {
             // Get random S SIFT descriptors from training set of HPatches
             cout << "Get SIFT descriptors from training set HPatches" << endl;
-            vector<Desc> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen);
-            
+            vector<vector<double>> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, sift, gen, hPatches);
+            hPatches.clear();
             cout << "Train Kmeans with K=" << vocab << endl;
             KResult kRes = runKMeans(trainDescs, vocab, seed);
             centroids = kRes.centroids;
@@ -266,7 +240,7 @@ int main(int argc, char* argv[])
                 // create the image object for each of the entries that we encounter
                 string imageId = seq.GetName() + "/" + to_string(img_num);
                 Image img(imageId, "hpatches", given_set);
-                
+
                 // check for empty descriptors
                 if (img.getImageData().empty())
                 {
@@ -494,7 +468,7 @@ int main(int argc, char* argv[])
     }
     ofstream outFile(outputFile);
     if (!outFile.is_open()) {
-        cerr << "Could not open output file: " << outputFile << std::endl;
+        cerr << "Could not open output file: " << outputFile << endl;
         return ERROR;
     }
     outFile << search_method << "\n\n";
@@ -519,11 +493,11 @@ int main(int argc, char* argv[])
             {
                 if(database[k].getImageId() == result.image_id)
                 {
-                    Image& candidate = database[k];
                     //Keeps the search result along with the inliers and median error
                     Candidate checked{result, 0, -1.0};
                     RANSAC ransac; //We make sure to use our class and cv's
                     Eigen::Matrix3d H;
+                    Image& candidate = database[k];
                     
                     //We match the descriptors and estimate the H homography for the query-candidate pair
                     //Then it stores the inlier count and median error in checked
@@ -619,7 +593,7 @@ int main(int argc, char* argv[])
         outFile << "Before-AP@10: " << ap10 << endl;
         outFile << "After-Recall@5: " << afterRecall5 << endl;
         outFile << "After-Recall@10: "<< afterRecall10 << endl;
-        outFile << "After-AP@10: "<< afterAP10 << endl;
+        outFile << "After-AP@10: " << afterAP10 << endl;
         
         
     }
