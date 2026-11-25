@@ -10,7 +10,7 @@ class IVFFlatSearch
         int nProbe; //Number of clusters searched per img query
         int seed;
 
-        std::vector<Desc> centroids; //Cluster centers for the img vectors
+        std::vector<std::vector<double>> centroids; //Cluster centers for the img vectors
         std::vector<std::vector<int>> invertedLists; //images grouped by cluster
         
     public:

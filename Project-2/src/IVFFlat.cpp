@@ -21,12 +21,11 @@ void IVFFlatSearch::buildIndex(const vector<Image>& images)
     }
     
     //Converts image vectors to the format used by kmeans
-    vector<Desc> imgVectors;
+    vector<vector<double>> imgVectors;
 
     for(size_t i=0; i<images.size(); i++)
     {
-        Desc point;
-        point.values = images[i].getImageVector();
+        vector<double> point = images[i].getImageVector();
         imgVectors.push_back(point);
     }
     
@@ -45,7 +44,7 @@ void IVFFlatSearch::buildIndex(const vector<Image>& images)
     size_t sampleSize = static_cast<size_t>(ceil(sqrt(static_cast<double>(imgVectors.size()))));
 
     //Copies the selected image vectors into the k-means sample
-    vector<Desc> sample;
+    vector<vector<double>> sample;
     
     for(size_t i = 0; i<sampleSize; i ++)
     {
@@ -94,9 +93,8 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
     }
 
     //We convert the query to Desc so we can use distance()
-    Desc qPoint;
-    qPoint.values = query;
-
+    vector<double> qPoint = query;
+    
     //Compute the image distance to every cluster center
     vector<pair<double, size_t>> centroidDist(centroids.size());
 
@@ -122,7 +120,7 @@ vector<SearchResult> IVFFlatSearch::search(const vector<double>& query, const ve
         for(size_t i=0; i<invertedLists[closerCluster].size(); i++)
         {
             size_t imgIndex = invertedLists[closerCluster][i];
-            double dist = distance(qPoint, Desc{images[imgIndex].getImageVector()});
+            double dist = distance(qPoint, vector<double>{images[imgIndex].getImageVector()});
             results.push_back({images[imgIndex].getImageId(), dist});
         }
     }

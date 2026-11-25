@@ -28,17 +28,16 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     }
     
     //Converts image vectors to the format used by kmeans
-    vector<Desc> imgVectors;
+    vector<vector<double>> imgVectors;
 
     for(size_t i=0; i<images.size(); i++)
     {
-        Desc point;
-        point.values = images[i].getImageVector();
+        vector<double> point = images[i].getImageVector();
         imgVectors.push_back(point);
     }
 
     //Gets the dimension of the image vectors and the number of PQ codewords
-    size_t vDimension = imgVectors[0].values.size();
+    size_t vDimension = imgVectors[0].size();
     int cbSize = 1 << nbits;
     
     //We must divide the vector dimension by M so all subvectors have equal length
@@ -71,7 +70,7 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     size_t sampleSize = static_cast<size_t>(ceil(sqrt(static_cast<double>(imgVectors.size()))));
 
     //Copies the selected image vectors into the k-means sample
-    vector<Desc> sample;
+    vector<vector<double>> sample;
 
     for(size_t i = 0; i<sampleSize; i ++)
     {
@@ -115,18 +114,18 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
 
 
     //Computes the residual of every image (ImageVector - IVF centroid)
-    vector<Desc> residuals(imgVectors.size());
+    vector<vector<double>> residuals(imgVectors.size());
 
     for(size_t imageId =0; imageId < imgVectors.size(); imageId++)
     {
         int clusterId = assignments[imageId];
 
-        const Desc& ImageVector = imgVectors[imageId];
-        const Desc& centroid = centroids[clusterId];
+        const vector<double>& ImageVector = imgVectors[imageId];
+        const vector<double>& centroid = centroids[clusterId];
 
-        for(size_t i=0; i<ImageVector.values.size(); i++)
+        for(size_t i=0; i<ImageVector.size(); i++)
         {
-            residuals[imageId].values.push_back(ImageVector.values[i] - centroid.values[i]);
+            residuals[imageId].push_back(ImageVector[i] - centroid[i]);
         }
 
     }
@@ -139,18 +138,18 @@ void IVFPQSearch::buildIndex(const vector<Image>& images)
     for(size_t i=0; i<static_cast<size_t>(M); i++)
     {
         //Contains the current subvector from every imag residual        
-        vector<Desc> sVectors;
+        vector<vector<double>> sVectors;
         //Finds the first dimension belongin to this subvector pos
         size_t firstDimension = i * subDimension;
 
         for(size_t imgId = 0; imgId<residuals.size(); imgId++)
         {
-            Desc sVector;
+            vector<double> sVector;
 
             //We extract this subvector from every residual
             for(size_t d = firstDimension; d<firstDimension+subDimension; d++)
             {
-                sVector.values.push_back(residuals[imgId].values[d]);
+                sVector.push_back(residuals[imgId][d]);
             }
 
             //Adds it to the training data for this codebook
@@ -196,8 +195,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
     size_t subDimension = query.size() / M;
 
     //We convert the query to Desc so it can be compared with the ivf centers
-    Desc qPoint;
-    qPoint.values = query;
+    vector<double> qPoint = query;
 
     //Compute the image distance to every cluster center
     vector<double> centroidDist(centroids.size());
@@ -238,12 +236,12 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
         searched[closestCluster] = true;
 
         //We express the query relative to the selected ivf center
-        Desc residualQuery;
+        vector<double> residualQuery;
 
         //Query residual = query -center
         for(size_t i =0; i<query.size(); i++)
         {
-            residualQuery.values.push_back(query[i] - centroids[closestCluster].values[i]);
+            residualQuery.push_back(query[i] - centroids[closestCluster][i]);
         }
 
 
@@ -264,7 +262,7 @@ vector<SearchResult> IVFPQSearch::search(const vector<double>& query, const vect
                 //Computes the euclidean distance within this subspace
                 for(size_t offset = 0; offset< subDimension; offset++)
                 {
-                    double diff = residualQuery.values[firstDimension + offset] - pqCodebooks[subIndex][j].values[offset];
+                    double diff = residualQuery[firstDimension + offset] - pqCodebooks[subIndex][j][offset];
 
                     sum += diff*diff;
                 }

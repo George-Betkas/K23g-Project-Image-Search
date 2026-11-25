@@ -11,14 +11,14 @@ using namespace std;
 //Gets the squared Euclidean distance of two vectors
 //We chose to access the existing elements directly so there
 //no vector copies. This reduces assignment time vastly
-double distance(const Desc& a, const Desc& b)
+double distance(const vector<double>& a, const vector<double>& b)
 {
-    const double* aValues = a.values.data();
-    const double* bValues = b.values.data();
+    const double* aValues = a.data();
+    const double* bValues = b.data();
 
     double sum = 0;
 
-    for(size_t i=0; i< a.values.size(); i++)
+    for(size_t i=0; i< a.size(); i++)
     {
         double diff = aValues[i] - bValues[i];
 
@@ -30,10 +30,10 @@ double distance(const Desc& a, const Desc& b)
 
 
 //Selects the first centroid randomly and chooses the next ones based on weighted probability
-vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
+vector<vector<double>> initialiazeKMeans(const vector<vector<double>>& Descs, int K, int seed)
 {
     //Stores selected initial centers
-    vector<Desc> centroids;
+    vector<vector<double>> centroids;
 
     mt19937 gen(seed);
 
@@ -87,20 +87,20 @@ vector<Desc> initialiazeKMeans(const vector<Desc>& Descs, int K, int seed)
     return centroids;
 }
 
-KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
+KResult runKMeans(const vector<vector<double>>& Descs, int K, int seed)
 {
 
     //All descriptors share the same number of coords
-    const size_t dim = Descs[0].values.size();
+    const size_t dim = Descs[0].size();
 
     //Chooses the starting centers with k-means++
-    vector<Desc> centroids = initialiazeKMeans(Descs, K, seed);
+    vector<vector<double>> centroids = initialiazeKMeans(Descs, K, seed);
 
     vector<int> assignments(Descs.size(), -1);
 
     //We save one sum per coord and per cluster
     //We allocate this buffer once and reuse it in every iteration
-    vector<vector<double>> sums(centroids.size(), vector<double>(Descs[0].values.size(), 0.0));
+    vector<vector<double>> sums(centroids.size(), vector<double>(Descs[0].size(), 0.0));
     
     //Stores how many descriptors are assigned to cluster X
     vector<size_t> counts(centroids.size(), 0);
@@ -162,7 +162,7 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
             for(size_t c=0; c<dim; c++)
             {
                 //Adds each coord to the cluster sum
-                sums[cluster][c] += Descs[i].values[c];
+                sums[cluster][c] += Descs[i][c];
             }
             
             counts[cluster]++;
@@ -177,7 +177,7 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
             {
                 for(size_t j=0; j<dim; j++)
                 {
-                    centroids[k].values[j] = sums[k][j] /counts[k];
+                    centroids[k][j] = sums[k][j] /counts[k];
                 
                 }
             }
@@ -188,7 +188,7 @@ KResult runKMeans(const vector<Desc>& Descs, int K, int seed)
 }
 
 // Save centroids to file format
-void SaveCentroids(const string& filename, const vector<Desc>& centroids)
+void SaveCentroids(const string& filename, const vector<vector<double>>& centroids)
 {
     ofstream outFile(filename);
     if (!outFile.is_open()){
@@ -197,7 +197,7 @@ void SaveCentroids(const string& filename, const vector<Desc>& centroids)
     outFile << centroids.size() << "\n";
     for (size_t i = 0; i < centroids.size(); i++)
     {
-        const auto& vals = centroids[i].values;
+        const auto& vals = centroids[i];
         // for every centroid print size and values per line
         outFile << vals.size();
         for (size_t j = 0;j < vals.size();j++)
@@ -209,7 +209,7 @@ void SaveCentroids(const string& filename, const vector<Desc>& centroids)
 }
 
 // Read centroids from file
-bool LoadCentroids(const string& filename, vector<Desc>& centroids)
+bool LoadCentroids(const string& filename, vector<vector<double>>& centroids)
 {
     ifstream inFile(filename);
     if (!inFile.is_open()){
@@ -232,12 +232,12 @@ bool LoadCentroids(const string& filename, vector<Desc>& centroids)
         if (!(inFile >> dim)){ 
             return false;
         }
-        Desc desc;
-        desc.values.resize(dim);
+        vector<double> desc;
+        desc.resize(dim);
         // load into the file each descriptors values
         for (size_t j = 0; j < dim; j++)
         {
-            inFile >> desc.values[j];
+            inFile >> desc[j];
         }
         centroids.push_back(desc); // store the descriptor in our vector of centroids
     }

@@ -13,10 +13,10 @@ class IVFPQSearch
         int M;
         int nbits;
 
-        std::vector<std::vector<Desc>> pqCodebooks;
+        std::vector<std::vector<std::vector<double>>> pqCodebooks;
         std::vector<std::vector<int>> imgCodes;
 
-        std::vector<Desc> centroids; //Cluster centers for the img vectors
+        std::vector<std::vector<double>> centroids; //Cluster centers for the img vectors
         std::vector<std::vector<int>> invertedLists; //images grouped by cluster
         
     public:

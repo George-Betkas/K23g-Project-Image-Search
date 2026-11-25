@@ -5,7 +5,7 @@ using namespace std;
 using namespace cv;
 
 //Constructor of each image
-Image::Image(std::string id, std::string ds, std::string k) : image_id(id)
+Image::Image(string id, string ds, string k) : image_id(id)
 {
     type.dataset = ds;
     type.kind = k;
@@ -19,10 +19,31 @@ string Image::getImageId() const
     return image_id;
 }
 
-void Image::setImageVector(const std::vector<double> vec)
+void Image::setImageVector(const vector<double> vec)
 {   
     image_vector = vec;
 }
+
+void Image::setImageKind(const string& newKind)
+{
+    type.kind = newKind;
+}
+
+void Image::setHeight(int h)
+{
+    height = h;
+}
+
+void Image::setWidth(int w)
+{
+    width = w;
+}
+
+void Image::setImageData(const std::vector<SiftData>& data)
+{
+    image_data = data;
+}
+
 
 vector<double> Image::getImageVector() const
 {
@@ -39,12 +60,12 @@ string Image::getKind() const
     return type.kind;
 }
 
-const vector<Image::SiftData>& Image::getImageData() const
+const vector<SiftData>& Image::getImageData() const
 {
     return image_data;
 }
 
-void Image::CreateImageVector(const std::vector<Desc>& centroids)
+void Image::CreateImageVector(const vector<vector<double>>& centroids)
 {
     // initialization of the histogram with zeros
     vector<double> histogram(centroids.size(), 0.0);
@@ -61,8 +82,7 @@ void Image::CreateImageVector(const std::vector<Desc>& centroids)
     {
         int closest = 0;
         //Accessing the descriptors through the new image_data
-        Desc descriptor;
-        descriptor.values = image_data[i].descriptors;
+        vector<double> descriptor = image_data[i].descriptors;
 
         for(size_t c=1; c<centroids.size(); c++)
         {
@@ -95,6 +115,8 @@ int Image::getWidth() const{
 int Image::getHeight() const{
     return height;
 }
+
+
 
 // Compute the euclidean distance between two vectors
 double euclidean_distance(const vector<double>& v1, const vector<double>& v2) {
@@ -132,7 +154,6 @@ void Image::findSIFTdata(const string& imgPath)
         return;
     }
     image_data.reserve(imgKeypoints.size());
-
     for(int i =0; i< imgDesc.rows; i++)
     {
         SiftData data;
