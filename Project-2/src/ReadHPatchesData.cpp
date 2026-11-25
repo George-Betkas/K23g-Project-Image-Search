@@ -9,24 +9,50 @@ using namespace std;
 using namespace cv;
 namespace fs = filesystem;
 
-
-bool FindHPatchesImage(const string& imageId, const vector<Image>& hPatches, Image& img)
+// depending on directory file (hpatches/mirflickr) return the appropriate image path
+fs::path ResolveImagePath(const string& imageId, const string& hpFile, const string& mirFile)
 {
-    for(size_t i = 0; i < hPatches.size(); i++)
-    {
-        if(hPatches[i].getImageId() == imageId)
-        {
-            img = hPatches[i];
+    // jpg is for mirflickr
+    if (fs::path(imageId).extension() == ".jpg") {
+        return fs::path(mirFile) /imageId;
+    }
+    // ppm is for hpatches
+    return fs::path(hpFile) /(imageId + ".ppm");
+}
+// check if we loaded sift data and respond appropriately
+bool EnsureSiftLoaded(Image& img, const string& hpFile, const string& mirFile,
+                      const string& siftCacheDir, bool forceRecompute)
+{
+    // if image data is not empty, then we have loaded the sift
+    if (!img.getImageData().empty()) {
+        return true;
+    }
+    string cacheFile;
+    // if directory is not empty, search for cache file
+    if (!siftCacheDir.empty()) {
+        string safeId = img.getImageId();
+        replace(safeId.begin(), safeId.end(), '/', '_'); // for name of the cache file
+        // get cache file name
+        cacheFile = (fs::path(siftCacheDir) / (safeId + ".bin")).string();
+        // if we dont need to recompute, cache file exists then load and return with success
+        if (!forceRecompute && fs::exists(cacheFile) && LoadSiftCache(cacheFile, img)) {
             return true;
         }
     }
-
-    return false;
-
+    // get image path and find the image data
+    fs::path imgPath = ResolveImagePath(img.getImageId(), hpFile, mirFile);
+    img.findSIFTdata(imgPath.string());
+    // check if we need to save the image data to the image object
+    if (!img.getImageData().empty() && !cacheFile.empty()) {
+        SaveSiftCache(cacheFile, img);
+    }
+    // return true if we have image data, else false
+    return !img.getImageData().empty();
 }
 
 // function to extract SIFT descriptors from the HPatches training set
-vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S, Ptr<SIFT>& sift, mt19937& gen, const vector<Image>& hPatches)
+vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S, mt19937& gen,
+                                                      const string& siftCacheDir, bool forceRecompute)
 {
     vector<vector<double>> points;
     if(S<=0) return points;
@@ -48,7 +74,6 @@ vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S,
             continue;
         }
         
-        
         vector<fs::path> imgPaths;
         
         for(const auto& entry : fs::directory_iterator(seqPath))
@@ -63,22 +88,20 @@ vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S,
         
         for(const fs::path& imgPath : imgPaths)
         {
-            Image img(seq.GetName(), "HPatches", "train");
+            // extract image id from path
+            string imageId = seq.GetName() + "/" + imgPath.stem().string();
+            Image img(imageId, "hpatches", "train");
             
-            if(!FindHPatchesImage(imgPath, hPatches, img) || img.getImageData().empty())
+            // make sure sift data from hpatches is saved in the image else if it failed continue to the next one
+            if (!EnsureSiftLoaded(img, root, "", siftCacheDir, forceRecompute))
             {
-                img.findSIFTdata(imgPath.string());
+                continue;
             }
+            // extract image data
             const auto& data = img.getImageData();
-            vector<vector<double>> imgDescs;
-
-            for (size_t i = 0; i < data.size(); i++) {
-                imgDescs.push_back(data[i].descriptors);
-            }
-            
 
             //Shuffles the indices to get up to S random descriptors per image.
-            vector<int> indices(imgDescs.size());
+            vector<int> indices(data.size());
             iota(indices.begin(), indices.end(), 0);
             shuffle(indices.begin(), indices.end(), gen);
 
@@ -86,7 +109,7 @@ vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S,
 
             for(int j=0; j<count; j++)
             {
-                points.push_back(imgDescs[indices[j]]);
+                points.push_back(data[indices[j]].descriptors);
             }
         }
     }
@@ -97,6 +120,7 @@ vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S,
 // save in a txt file the cache of the BoVW
 bool SaveBoVWCacheTxt(const string& cachePath, const vector<Image>& queries, const vector<Image>& database, const string& given_set)
 {
+    (void)given_set;
     // check if file open was successful
     ofstream out(cachePath);
     if (!out.is_open()){
@@ -109,7 +133,7 @@ bool SaveBoVWCacheTxt(const string& cachePath, const vector<Image>& queries, con
 
     // save image vectors from given set (validation or test)
     for (auto img = queries.begin(); img != queries.end(); img++){
-        out << img->getImageId() << " hpatches " << given_set;
+        out << img->getImageId() << " " << img->getDataset() << " " << img->getKind();
 
         const auto& vec = img->getImageVector();
         // print every image vector of this query
@@ -121,7 +145,7 @@ bool SaveBoVWCacheTxt(const string& cachePath, const vector<Image>& queries, con
 
     // Save database vectors (hp patches remainings + mirflickr distractors)
     for (auto dbp = database.begin(); dbp != database.end(); dbp++){
-        out << dbp->getImageId() << " hpatches " << given_set;
+        out << dbp->getImageId() << " " << dbp->getDataset() << " " << dbp->getKind();
 
         const auto& vec = dbp->getImageVector();
         // print every image vector of this query
@@ -187,4 +211,69 @@ bool LoadBoVWCacheTxt(const string& cachePath, vector<Image>& queries, vector<Im
         database.push_back(img);
     }
     return true; // we reached the end, so no problems encountered
+}
+
+// save in a bin file the cache of image data
+bool SaveSiftCache(const string& cachePath, const Image& img)
+{
+    ofstream out(cachePath, ios::binary);
+    if (!out) return false;
+
+    const auto& data = img.getImageData();
+
+    // Saves the image dimensions and the keypoint count
+    int width = img.getWidth();
+    int height = img.getHeight();
+    int count = static_cast<int>(data.size());
+
+    out.write((const char*)&width, sizeof(width));
+    out.write((const char*)&height, sizeof(height));
+    out.write((const char*)&count, sizeof(count));
+
+    // For every keypoint we store its x, y coordinates and its descriptor values
+    for (const SiftData& point : data) {
+        if (point.descriptors.size() != 128) return false;
+
+        out.write((const char*)(point.coords.data()), 2 * sizeof(double));
+        out.write((const char*)(point.descriptors.data()), 128 * sizeof(double));
+    }
+
+    out.close();
+    return out.good();
+}
+
+// load image data from bin cache shift file 
+bool LoadSiftCache(const string& cachePath, Image& img)
+{
+    ifstream in(cachePath, ios::binary);
+    if (!in) return false;
+
+    // Reads and checks the image dimensions and number of keypoints
+    int width, height, count;
+    if (!in.read((char*)&width, sizeof(width)) ||
+        !in.read((char*)&height, sizeof(height)) ||
+        !in.read((char*)&count, sizeof(count))) {
+        return false;
+    }
+    if (width <= 0 || height <= 0 || count < 0){
+        return false;
+    }
+    vector<SiftData> data(count);
+
+    // For every keypoint we read its coordinates along with descriptor values
+    for (SiftData& point : data){
+        if (!in.read((char*)(point.coords.data()), 2 * sizeof(double))){
+            return false;
+        }
+        // each descriptor is of size 128
+        point.descriptors.resize(128);
+        if (!in.read((char*)(point.descriptors.data()), 128 * sizeof(double))){
+            return false;
+        }
+    }
+    // Update the image after all keypoints have been read successfully
+    img.setWidth(width);
+    img.setHeight(height);
+    img.setImageData(data);
+    return true;
 }
