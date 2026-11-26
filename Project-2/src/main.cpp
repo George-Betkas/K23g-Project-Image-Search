@@ -531,14 +531,15 @@ int main(int argc, char* argv[])
                 //Keeps the search result along with the inliers and median error
                 Candidate checked{result, {false , Eigen::Matrix3d::Identity(), {}, 0, -1.0}};
                 RANSAC ransac; //We make sure to use our class and cv's
-                Eigen::Matrix3d H;
                 Image& candidate = database[entry->second];
                 
                 //We match the descriptors and estimate the H homography for the query-candidate pair
                 //Then it stores the inlier count and median error in checked
-                bool valid = ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.best.inlierCount, checked.best.medianError);
-                
+                bool valid = ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, 
+                                                ransacGen, checked.best.H, checked.best.inlierCount, checked.best.medianError);
+
                 //We keep every candidate
+                checked.best.valid = valid;
                 verifiedCandidates[i].push_back(checked);
                 
                 if(valid)
