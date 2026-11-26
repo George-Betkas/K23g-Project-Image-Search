@@ -1,0 +1,315 @@
+lsh
+
+Query: i_autannes/1
+Rank-1: i_autannes/2
+Rank-2: im124.jpg
+Rank-3: im382.jpg
+Rank-4: im673.jpg
+Rank-5: im44.jpg
+Rank-6: im519.jpg
+Rank-7: im690.jpg
+Rank-8: i_nuts/6
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: i_books/1
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: i_boutique/1
+Rank-1: im600.jpg
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: i_dome/1
+Rank-1: i_dome/2
+Rank-2: i_autannes/2
+Rank-3: im915.jpg
+Rank-4: im156.jpg
+Rank-5: im853.jpg
+Rank-6: im784.jpg
+Rank-7: im985.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: i_kurhaus/1
+Rank-1: i_kurhaus/5
+Rank-2: i_kurhaus/4
+Rank-3: i_kurhaus/6
+Rank-4: v_azzola/6
+Rank-5: v_azzola/3
+Rank-6: i_dome/4
+Rank-7: i_dome/5
+Rank-8: im100.jpg
+Rank-9: v_astronautis/4
+Rank-10: im530.jpg
+Recall@5: 0.6
+Recall@10: 0.6
+AP@10: 0.6
+
+Query: i_miniature/1
+Rank-1: i_miniature/2
+Rank-2: i_miniature/3
+Rank-3: i_boutique/6
+Rank-4: im977.jpg
+Rank-5: v_bird/2
+Rank-6: i_boutique/4
+Rank-7: v_yard/3
+Rank-8: v_yard/5
+Rank-9: im285.jpg
+Rank-10: v_astronautis/6
+Recall@5: 0.4
+Recall@10: 0.4
+AP@10: 0.4
+
+Query: i_nuts/1
+Rank-1: v_azzola/3
+Rank-2: v_azzola/2
+Rank-3: v_azzola/6
+Rank-4: i_objects/5
+Rank-5: i_kurhaus/4
+Rank-6: im753.jpg
+Rank-7: im39.jpg
+Rank-8: im322.jpg
+Rank-9: i_dome/6
+Rank-10: im936.jpg
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: i_objects/1
+Rank-1: i_objects/6
+Rank-2: i_objects/3
+Rank-3: i_objects/2
+Rank-4: v_azzola/3
+Rank-5: i_dome/5
+Rank-6: im1.jpg
+Rank-7: im655.jpg
+Rank-8: im364.jpg
+Rank-9: im425.jpg
+Rank-10: im259.jpg
+Recall@5: 0.6
+Recall@10: 0.6
+AP@10: 0.6
+
+Query: i_porta/1
+Rank-1: i_porta/2
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: i_tools/1
+Rank-1: v_churchill/6
+Rank-2: v_churchill/3
+Rank-3: v_churchill/2
+Rank-4: v_churchill/5
+Rank-5: im569.jpg
+Rank-6: im63.jpg
+Rank-7: v_birdwoman/6
+Rank-8: im581.jpg
+Rank-9: im897.jpg
+Rank-10: im191.jpg
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: i_toy/1
+Rank-1: i_toy/5
+Rank-2: im229.jpg
+Rank-3: im818.jpg
+Rank-4: im969.jpg
+Rank-5: im766.jpg
+Rank-6: im861.jpg
+Rank-7: im400.jpg
+Rank-8: im898.jpg
+Rank-9: im860.jpg
+Rank-10: im119.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: v_abstract/1
+Rank-1: v_abstract/2
+Rank-2: im55.jpg
+Rank-3: im741.jpg
+Rank-4: im296.jpg
+Rank-5: im96.jpg
+Rank-6: im746.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: v_apprentices/1
+Rank-1: v_apprentices/2
+Rank-2: v_apprentices/3
+Rank-3: v_apprentices/5
+Rank-4: v_gardens/6
+Rank-5: v_bird/2
+Rank-6: v_bird/6
+Rank-7: v_astronautis/4
+Rank-8: im815.jpg
+Rank-9: im38.jpg
+Rank-10: im22.jpg
+Recall@5: 0.6
+Recall@10: 0.6
+AP@10: 0.6
+
+Query: v_astronautis/1
+Rank-1: v_astronautis/4
+Rank-2: v_tabletop/5
+Rank-3: i_kurhaus/2
+Rank-4: i_kurhaus/3
+Rank-5: im744.jpg
+Rank-6: v_bird/2
+Rank-7: im548.jpg
+Rank-8: im182.jpg
+Rank-9: im38.jpg
+Rank-10: im884.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: v_azzola/1
+Rank-1: v_azzola/4
+Rank-2: v_azzola/2
+Rank-3: v_azzola/6
+Rank-4: i_objects/6
+Rank-5: i_dome/4
+Rank-6: i_dome/5
+Rank-7: v_gardens/5
+Rank-8: im578.jpg
+Rank-9: im411.jpg
+Rank-10: im880.jpg
+Recall@5: 0.6
+Recall@10: 0.6
+AP@10: 0.6
+
+Query: v_bird/1
+Rank-1: v_apprentices/4
+Rank-2: i_tools/2
+Rank-3: im609.jpg
+Rank-4: im548.jpg
+Rank-5: im467.jpg
+Rank-6: im698.jpg
+Rank-7: im450.jpg
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: v_birdwoman/1
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: v_churchill/1
+Rank-1: v_gardens/4
+Rank-2: v_gardens/5
+Rank-3: v_azzola/3
+Rank-4: v_azzola/2
+Rank-5: v_azzola/6
+Rank-6: i_dome/6
+Rank-7: v_azzola/5
+Rank-8: i_objects/5
+Rank-9: i_objects/3
+Rank-10: im914.jpg
+Recall@5: 0
+Recall@10: 0
+AP@10: 0
+
+Query: v_gardens/1
+Rank-1: v_gardens/4
+Rank-2: v_gardens/6
+Rank-3: v_gardens/5
+Rank-4: v_gardens/3
+Rank-5: v_apprentices/5
+Rank-6: i_dome/3
+Rank-7: i_objects/5
+Rank-8: v_tabletop/6
+Rank-9: im578.jpg
+Rank-10: im274.jpg
+Recall@5: 0.8
+Recall@10: 0.8
+AP@10: 0.8
+
+Query: v_strand/1
+Rank-1: v_strand/6
+Rank-2: im404.jpg
+Rank-3: im159.jpg
+Rank-4: im592.jpg
+Rank-5: i_porta/5
+Rank-6: im898.jpg
+Rank-7: im298.jpg
+Rank-8: im393.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: v_tabletop/1
+Rank-1: v_tabletop/2
+Rank-2: v_azzola/2
+Rank-3: i_objects/2
+Rank-4: v_churchill/5
+Rank-5: im543.jpg
+Rank-6: im254.jpg
+Rank-7: im803.jpg
+Rank-8: im378.jpg
+Rank-9: im441.jpg
+Rank-10: im86.jpg
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+Query: v_wall/1
+Rank-1: v_wall/5
+Rank-2: v_wall/6
+Rank-3: i_objects/5
+Rank-4: im237.jpg
+Rank-5: im425.jpg
+Rank-6: im699.jpg
+Rank-7: im918.jpg
+Rank-8: im141.jpg
+Rank-9: im701.jpg
+Rank-10: im5.jpg
+Recall@5: 0.4
+Recall@10: 0.4
+AP@10: 0.4
+
+Query: v_yard/1
+Rank-1: v_yard/3
+Rank-2: im578.jpg
+Rank-3: im118.jpg
+Rank-4: v_bird/6
+Rank-5: v_tabletop/3
+Rank-6: im774.jpg
+Rank-7: im869.jpg
+Rank-8: im735.jpg
+Rank-9: im690.jpg
+Rank-10: v_bird/3
+Recall@5: 0.2
+Recall@10: 0.2
+AP@10: 0.2
+
+
+Overall
+Mean Recall@5: 0.252174
+Mean Recall@10: 0.252174
+mAP@10: 0.252174
+Average query time: 0.0759785
+
+Illumination
+Queries: 11
+Mean Recall@5: 0.218182
+Mean Recall@10: 0.218182
+mAP@10: 0.218182
+Average query time: 0.0711875
+
+Viewpoint
+Queries: 12
+Mean Recall@5: 0.283333
+Mean Recall@10: 0.283333
+mAP@10: 0.283333
+Average query time: 0.0803702
