@@ -499,9 +499,23 @@ int main(int argc, char* argv[])
     //We will store the results for each query in this vector of Candidates
     vector<vector<Candidate>> verifiedCandidates(queries.size());
 
+    //Counts retrieved pairs of images with a valid homography
+    int validH = 0;
+    //Counts valid pairs that have a valid corner error
+    int accurateH = 0;
+    //Sums the corner errors of all valid pairs
+    double totalCornerErr = 0.0;
+    //Sums the verification and reranking time of all queries
+    double totalVerifyTime = 0.0;
+
     for(size_t i = 0; i < queries.size(); i++)
     {
         Image& query = queries[i];
+
+        //Keeps every valid homography with the candidate image id 
+        vector<pair<string, Eigen::Matrix3d>> validModels;
+        //Starts the timer after the image data has been loaded
+        auto verifyStart = chrono::steady_clock::now();
 
         //We go through all the candidate images to get their path and keypoints/descriptors
         for (size_t j=0; j<afterResults[i].size(); j++)
@@ -521,14 +535,82 @@ int main(int argc, char* argv[])
                 
                 //We match the descriptors and estimate the H homography for the query-candidate pair
                 //Then it stores the inlier count and median error in checked
-                ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr);
+                bool valid = ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr);
+                
                 //We keep every candidate
                 verifiedCandidates[i].push_back(checked);
+                
+                if(valid)
+                {
+                    //We save a copy of H so we can evaluate it after the verification
+                    validModels.push_back(make_pair(result.image_id, H));
+                }
             }
         }
         //Ranks the querys candidates by inlier count or using the median error when they are equal
         rerankCandidates(verifiedCandidates[i], afterResults[i]);
 
+        //We stop the timer to conclude the verification process
+        //It includes matching, RANSAC and reranking
+        auto verifyEnd = chrono::steady_clock::now();
+        totalVerifyTime += chrono::duration<double, milli>(verifyEnd - verifyStart).count();
+        
+        //We evaluate the found valid homographies
+        for (size_t m = 0; m < validModels.size(); m++)
+        {
+            const string& candidateId = validModels[m].first;
+            const Eigen::Matrix3d& H = validModels[m].second;
+
+            //Check whether this candidate is one of the five relevant images.
+            for (size_t r = 0; r < relevantImages[i].size(); r++)
+            {
+                if (candidateId == relevantImages[i][r])
+                {
+                    //We are looking for the ground truth homography path
+                    //For every candidate __/2 there is a reference homography __/H_1_2
+                    fs::path imageId(candidateId);
+                    string groundTruth = "H_1_" + imageId.filename().string();
+                    fs::path gtPath = fs::path(hpFile) / imageId.parent_path() / groundTruth;
+
+                    //We read the reference homography row by row
+                    ifstream gtFile(gtPath);
+                    Eigen::Matrix3d Hgt;
+
+                    for (int row = 0; row < 3; row++)
+                    {
+                        for (int col = 0; col < 3; col++)
+                        {
+                            if (!(gtFile >> Hgt(row, col)))
+                            {
+                                cerr << "Could not read ground truth from " << gtPath << endl;
+                                return ERROR;
+                            }
+                        }
+                    }
+
+                    //We compare the two homographies at all four corner of the query
+                    double error = computeCornerError(H, Hgt, query.getWidth(), query.getHeight());
+
+                    //If we get a negative (reference -1.0) value then the error could not be computed
+                    if (error < 0.0)
+                    {
+                        cerr << "Could not compute corner error for " << query.getImageId() << " -> " << candidateId << endl;
+                        return ERROR;
+                    }
+
+                    //Increases the valid count and adds the error to the sum
+                    validH++;
+                    totalCornerErr += error;
+
+                    //If the error is below 5px it counts as an accurate estimate
+                    if (error < 5.0)
+                        accurateH++;
+
+                    break; //We found this candidate so we stop
+                }
+            }
+        }
+        
     }
 
     //Metric sums and counts for illumination sequences
@@ -644,8 +726,33 @@ int main(int argc, char* argv[])
     outFile << "MeanAfterRecall@5: "   << meanAfterRecall5 << endl;
     outFile << "MeanAfterRecall@10: "  << meanAfterRecall10 << endl;
     outFile << "MeanAfterMAP@10: "     << meanAfterAP10 << endl;
-    outFile << "AverageTime: "     << meanSearchTime << endl;
 
+
+    //We calcualate the average retrieval, verification and total time per query
+    double meanVerifyTime = totalVerifyTime / queries.size();
+
+    outFile << "AverageCandidateTimeMs: " << meanSearchTime << endl;
+    outFile << "AverageVerificationTimeMs: " << meanVerifyTime << endl;
+    outFile << "AverageTotalTimeMs: " << meanSearchTime + meanVerifyTime << endl;
+
+    //To calculate the rates we use the sum of relevant image pairs, which is
+    //115, since we have 23 queries and 5 relevant images, so 23 * 5
+    outFile << "ValidHomographyRate: " << validH / 115.0 << endl;
+    outFile << "AccurateHomographyRate5px: " << accurateH / 115.0 << endl;
+
+    //We get the average of only the measured corner errors
+    outFile << "MeanCornerErrorPx: ";
+    if (validH > 0)
+    {
+        outFile << totalCornerErr / validH << endl;
+    }
+    else
+    {
+        //if there are no valid pairs, we report NA
+        outFile << "NA" << endl;
+    }
+
+    
     
     //Write the mean stats for the illumination queries
     if(i_count > 0)

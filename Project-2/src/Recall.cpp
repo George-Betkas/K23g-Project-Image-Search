@@ -148,24 +148,74 @@ double MeanAPK(const vector<vector<SearchResult>>& allResults, const vector<vect
     return sum / allResults.size();
 }
 
-//helper func
+//Returns true if the candidate a should appear before b in the ranking
 static bool comesFirst(const Candidate& a, const Candidate& b)
 {
+    //For equal inlier counts we prefer the smaller median error
     if (a.inliers == b.inliers)
     {
         return a.medianErr < b.medianErr;
     }
-
+    //We rank the cadidate with more inliers first
     return a.inliers > b.inliers;
 }
 
+//We reorder the verified candidates and copy their new order in the result list
 void rerankCandidates(std::vector<Candidate>& candidates,std::vector<SearchResult>& results)
 {
+    //Preserves the original order
     std::stable_sort(candidates.begin(), candidates.end(), comesFirst);
+    
+    //We rebuild the list used to compute the recall after reranking
     results.clear();
-
     for (size_t j = 0; j < candidates.size(); j++)
     {
         results.push_back(candidates[j].result);
     }
+}
+
+//Returns the mean distance, in pixels, from the four corners of the query projected by H and the ground
+//truth reference homography Hgt
+double computeCornerError(const Eigen::Matrix3d H, const Eigen::Matrix3d& Hgt, int width, int height)
+{
+    //Pixel coordinates start from 0, so the last pixel is at (w-1, h-1)
+    Eigen::Vector2d corners[4];
+    corners[0] << 0,0;
+    corners[1] << width - 1, 0;
+    corners[2] << width - 1, height - 1;
+    corners[3] << 0, height -1;
+
+    double totalErr = 0.0;
+
+    for(int i = 0; i<4; i++)
+    {
+        //Converts x,y coords to x,y,1 so we can apply the homography
+        Eigen::Vector3d point = corners[i].homogeneous();
+
+        //Projects the same query corner using the homographies
+        Eigen::Vector3d prediction = H*point;
+        Eigen::Vector3d expected = Hgt*point;
+
+        //We must have finite coordinates and a divisor that is not 0
+        if (!prediction.allFinite() || !expected.allFinite() || prediction.z() == 0.0 || expected.z() == 0.0)
+        {
+            return -1.0;
+        }
+
+        //Converts (a,b,c) to (a/c, b/c)
+        Eigen::Vector2d predictedPixel = prediction.hnormalized();
+        Eigen::Vector2d expectedPixel = expected.hnormalized();
+
+        //We check that the normalization gave us finite pixel coordinates
+        if(!predictedPixel.allFinite() || !expectedPixel.allFinite())
+        {
+            return -1.0;
+        }
+
+        //Adds the euclidean distance between the two positions
+        totalErr += (predictedPixel - expectedPixel).norm();
+    }
+
+    //We calculate the average of all the corner distances
+    return totalErr/4.0;
 }

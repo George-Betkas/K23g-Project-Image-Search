@@ -26,4 +26,7 @@ double MeanAPK(const std::vector<std::vector<SearchResult>>& allResults, const s
 
 void rerankCandidates(std::vector<Candidate>& candidates,std::vector<SearchResult>& results);
 
+double computeCornerError(const Eigen::Matrix3d H, const Eigen::Matrix3d& Hgt, int width, int height);
+
+
 #endif
