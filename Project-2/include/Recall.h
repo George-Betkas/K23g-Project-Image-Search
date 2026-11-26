@@ -1,12 +1,12 @@
 #ifndef RECALL
 #define RECALL
 #include "ImageVector.h"
+#include "RANSAC.h"
 
 
 struct Candidate {
     SearchResult result;
-    int inliers;
-    double medianErr;
+    BestModel best;
 };
 
 

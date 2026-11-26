@@ -8,16 +8,17 @@
 #include <cmath>
 #include <limits>
 
+// useful struct to find the best model (homography + inliers)
+struct BestModel {
+    bool valid = false; // false means that it doesnt exist
+    Eigen::Matrix3d H = Eigen::Matrix3d::Identity(); // initialize with identity matrtix
+    std::vector<size_t> inliers; // vector of indices into matches
+    int inlierCount;
+    double medianError = std::numeric_limits<double>::max(); // for tie-breaking, initialize with positive infinity
+};
 
 class RANSAC {
 private:
-    // useful struct to find the best model (homography + inliers)
-    struct BestModel {
-        bool valid = false; // false means that it doesnt exist
-        Eigen::Matrix3d H = Eigen::Matrix3d::Identity(); // initialize with identity matrtix
-        std::vector<size_t> inliers; // vector of indices into matches
-        double medianError = std::numeric_limits<double>::max(); // for tie-breaking, initialize with positive infinity
-    };
     //For each match we store a point from image 1 and its corresponding point in image 2
     std::vector<std::pair<Eigen::Vector2d, Eigen::Vector2d>> matches; // Store matched points
     int matches_count;

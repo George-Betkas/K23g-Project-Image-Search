@@ -152,12 +152,12 @@ double MeanAPK(const vector<vector<SearchResult>>& allResults, const vector<vect
 static bool comesFirst(const Candidate& a, const Candidate& b)
 {
     //For equal inlier counts we prefer the smaller median error
-    if (a.inliers == b.inliers)
+    if (a.best.inlierCount == b.best.inlierCount)
     {
-        return a.medianErr < b.medianErr;
+        return a.best.medianError < b.best.medianError;
     }
     //We rank the cadidate with more inliers first
-    return a.inliers > b.inliers;
+    return a.best.inlierCount > b.best.inlierCount;
 }
 
 //We reorder the verified candidates and copy their new order in the result list
@@ -165,7 +165,7 @@ void rerankCandidates(std::vector<Candidate>& candidates,std::vector<SearchResul
 {
     //Preserves the original order
     std::stable_sort(candidates.begin(), candidates.end(), comesFirst);
-    
+
     //We rebuild the list used to compute the recall after reranking
     results.clear();
     for (size_t j = 0; j < candidates.size(); j++)

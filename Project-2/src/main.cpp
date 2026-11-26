@@ -513,7 +513,8 @@ int main(int argc, char* argv[])
         Image& query = queries[i];
 
         //Keeps every valid homography with the candidate image id 
-        vector<pair<string, Eigen::Matrix3d>> validModels;
+        
+        vector<Candidate> validModels;
         //Starts the timer after the image data has been loaded
         auto verifyStart = chrono::steady_clock::now();
 
@@ -528,14 +529,14 @@ int main(int argc, char* argv[])
             if(entry != dbIndex.end())
             {
                 //Keeps the search result along with the inliers and median error
-                Candidate checked{result, 0, -1.0};
+                Candidate checked{result, {false , Eigen::Matrix3d::Identity(), {}, 0, -1.0}};
                 RANSAC ransac; //We make sure to use our class and cv's
                 Eigen::Matrix3d H;
                 Image& candidate = database[entry->second];
                 
                 //We match the descriptors and estimate the H homography for the query-candidate pair
                 //Then it stores the inlier count and median error in checked
-                bool valid = ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.inliers, checked.medianErr);
+                bool valid = ransac.compareImages(query, candidate, rho, tau, Tmax, p, adaptive, ransacGen, H, checked.best.inlierCount, checked.best.medianError);
                 
                 //We keep every candidate
                 verifiedCandidates[i].push_back(checked);
@@ -543,7 +544,7 @@ int main(int argc, char* argv[])
                 if(valid)
                 {
                     //We save a copy of H so we can evaluate it after the verification
-                    validModels.push_back(make_pair(result.image_id, H));
+                    validModels.push_back(checked);
                 }
             }
         }
@@ -558,8 +559,8 @@ int main(int argc, char* argv[])
         //We evaluate the found valid homographies
         for (size_t m = 0; m < validModels.size(); m++)
         {
-            const string& candidateId = validModels[m].first;
-            const Eigen::Matrix3d& H = validModels[m].second;
+            const string& candidateId = validModels[m].result.image_id;
+            const Eigen::Matrix3d& H = validModels[m].best.H;
 
             //Check whether this candidate is one of the five relevant images.
             for (size_t r = 0; r < relevantImages[i].size(); r++)
@@ -674,11 +675,11 @@ int main(int argc, char* argv[])
             const Candidate& checked = verifiedCandidates[i][j];
 
             outFile << "After-Rank-" << j + 1 << ": "<< checked.result.image_id << endl;
-            outFile << "After-Inliers-" << j + 1 << ": "<< checked.inliers << endl;
+            outFile << "After-Inliers-" << j + 1 << ": "<< checked.best.inlierCount << endl;
             outFile << "After-MedianError-" << j + 1 << ": ";
-            if (checked.medianErr >= 0.0)
+            if (checked.best.medianError >= 0.0)
             {
-                outFile << checked.medianErr << endl;
+                outFile << checked.best.medianError << endl;
             }
             else
             {
