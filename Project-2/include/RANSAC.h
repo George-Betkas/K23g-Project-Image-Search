@@ -30,8 +30,7 @@ private:
     bool refitHomography(const std::vector<size_t>& inlierIndices, double tau, Eigen::Matrix3d& H, int& Inliers, double& MedianError);
 public:
     // find matches of points between two images based on their descriptors
-    void findmatches(const Image& img1, const Image& img2, double rho);
-
+    bool findmatches(const Image& img1, const Image& img2, double rho);
     //Getter for returning the matches size that were found
     size_t getMatchCount() const;
 
@@ -44,6 +43,7 @@ public:
     //Returns true if there is a duplicate point in one image or a triplet that is almost collinear
     bool isSampleDegenerate(const std::vector<Eigen::Vector2d>& points) const;
     // compare images using ransac algorithm
-    bool compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError);
+    bool compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, 
+                       std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError);
 };
 #endif

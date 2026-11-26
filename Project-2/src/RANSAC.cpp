@@ -3,12 +3,11 @@
 #include <cmath>      
 #include <limits>     
 #include <algorithm>
-#include <iostream>
 
 using namespace std;
 
 // find matches of points between two images based on their descriptors
-void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
+bool RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
     // clear matches and reset counter for new pair of images
     matches.clear();
     matches_count = 0;
@@ -22,7 +21,7 @@ void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
 
     // if we dont have at least one point in the first and 2 in the second return
     if (n1 == 0 || n2 < 2){
-        return;
+        return false;
     }
     // we use a dynamic 2d matrix with row major property
     using RowMatrixXd = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
@@ -72,6 +71,8 @@ void RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
         }
     }
     matches_count = matches.size();
+    // return successfully if we have found matches else false
+    return matches_count != 0;
 }
 
 // Getter that returns the total number of matches
@@ -248,10 +249,10 @@ BestModel RANSAC::selectBest(const BestModel& b, const BestModel& c) const{
         return c;
     }
 
-    if (c.inliers.size() > b.inliers.size()){
+    if (c.inlierCount > b.inlierCount){
         return c;
     }
-    if (c.inliers.size() == b.inliers.size() && c.medianError < b.medianError) {
+    if (c.inlierCount == b.inlierCount && c.medianError < b.medianError) {
         return c;
     }
     return b;
@@ -304,14 +305,17 @@ bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Ei
 }
 
 // compare the two images using the ransac algorithm
-bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, 
+                            std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
 {
     // initialize output values
     H.setIdentity();
     inLiers = 0;
     MedianError = -1.0;
     // find matches with the criterion of Lowe as well
-    findmatches(img1, img2, rho);
+    if (!findmatches(img1, img2, rho)){
+        return false;
+    }
     if (getMatchCount() < 4){
         return false;
     }
@@ -353,19 +357,19 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
         if (currentInliers.empty()) {
             continue; // No match agreed with H
         }
+        // recompute adaptive limit when inlier count increases
+        int countOldInliers = best.inlierCount;
         // compute the Median and create the candidate model
         double currentMedian = computeMedian(currentErrors);
-        BestModel candidate = {true, H_cand, currentInliers, currentMedian};
-        // recompute adaptive limit when inlier count increases
-        size_t prevInliers = best.inliers.size();
+        BestModel candidate = {true, H_cand, currentInliers, static_cast<int>(currentInliers.size()), currentMedian};
         // get best model
         best = selectBest(best, candidate);
-        if (adaptive && best.inliers.size() > prevInliers) {
-            limit = adaptiveLimit(static_cast<int>(best.inliers.size()), p, limit);
+        if (adaptive && best.inlierCount > countOldInliers) {
+            limit = adaptiveLimit(static_cast<int>(best.inlierCount), p, limit);
         }
     }
     // fail if no valid homography was found or the inliers were less than 4
-    if (!best.valid || best.inliers.size() < 4){
+    if (!best.valid || best.inlierCount < 4){
             return false;
     }
     // Refit homography using all inliers of the best model
