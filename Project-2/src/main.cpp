@@ -145,7 +145,16 @@ int main(int argc, char* argv[])
             return ERROR;
         }
     }
-
+    // check for correct value for C
+    if (C < 10) {
+        cerr << "Invalid -C value: must be >= 10." << endl;
+        return ERROR;
+    }
+    // check if method was specified
+    if (search_method.empty()) {
+        cerr << "No search method specified." << endl;
+        return ERROR;
+    }
     // Creation of the database and queries
     vector<Image> database;
     vector<Image> queries;
@@ -245,6 +254,8 @@ int main(int argc, char* argv[])
 
                 // store the inner image vector of each entry
                 img.CreateImageVector(centroids);
+                // free SIFT descriptors from RAM once BoVW is built (already cached in data/sift/)
+                img.setImageData({});
                 // the first image is our query, the rest 5 are in the database
                 if(img_num == 1)
                 {
@@ -275,31 +286,32 @@ int main(int argc, char* argv[])
             }
 
             img.CreateImageVector(centroids);
+            img.setImageData({});
             database.push_back(img);
             
             validImg++;
         }
-
         if (validImg == 0 && D > 0) {
             cerr << "No mirflickr images were loaded from '" << mirFile<< " . Check your -mir path" << endl;
         }
-
         // Save the BoVW vectors to the cache file that we create
         cout << "Saving BoVW vectors to " << bovwCacheFile << "..." << endl;
         SaveBoVWCacheTxt(bovwCacheFile, queries, database, given_set);
     }
+
+    cout << "Valid Mirflickr distractors in database: " << database.size() - (queries.size() * 5) << endl;
     //We have a table for every result of a query
     vector<vector<SearchResult>> allResults;
 
     vector<double> searchTime;
     vector<SearchResult> results;
-    results.reserve(10); // maximum number of images: 10 (based on specifications)
+    results.reserve(C);
     //Run LSH Search algorithm
     if (search_method == "lsh") 
     {
         LSHSearcher lsh(K, L, w, seed, vocab);
         lsh.buildIndex(database); 
-        // for each query, search the top 10 closest images from the database
+        // for each query, search the top C closest images from the database
         for (size_t i = 0; i < queries.size(); i++) 
         {   
             //We get the query vector before the timer starts
@@ -507,6 +519,13 @@ int main(int argc, char* argv[])
     double totalCornerErr = 0.0;
     //Sums the verification and reranking time of all queries
     double totalVerifyTime = 0.0;
+    vector<double> verifyTime(queries.size(), 0.0);
+
+    //Per category homography stats for illumination and viewpoint sequences
+    int i_validH = 0, i_accurateH = 0;
+    double i_cornerErr = 0.0;
+    int v_validH = 0, v_accurateH = 0;
+    double v_cornerErr = 0.0;
 
     for(size_t i = 0; i < queries.size(); i++)
     {
@@ -555,7 +574,12 @@ int main(int argc, char* argv[])
         //We stop the timer to conclude the verification process
         //It includes matching, RANSAC and reranking
         auto verifyEnd = chrono::steady_clock::now();
-        totalVerifyTime += chrono::duration<double, milli>(verifyEnd - verifyStart).count();
+        double qVerifyTime = chrono::duration<double, milli>(verifyEnd - verifyStart).count();
+        verifyTime[i] = qVerifyTime;
+        totalVerifyTime += qVerifyTime;
+
+        bool isIllum = (query.getImageId().substr(0, 2) == "i_");
+        bool isView  = (query.getImageId().substr(0, 2) == "v_");
         
         //We evaluate the found valid homographies
         for (size_t m = 0; m < validModels.size(); m++)
@@ -593,11 +617,10 @@ int main(int argc, char* argv[])
                     //We compare the two homographies at all four corner of the query
                     double error = computeCornerError(H, Hgt, query.getWidth(), query.getHeight());
 
-                    //If we get a negative (reference -1.0) value then the error could not be computed
+                    //If we get a negative (reference -1.0) value then the corner projection is invalid
                     if (error < 0.0)
                     {
-                        cerr << "Could not compute corner error for " << query.getImageId() << " -> " << candidateId << endl;
-                        return ERROR;
+                        break;
                     }
 
                     //Increases the valid count and adds the error to the sum
@@ -607,6 +630,21 @@ int main(int argc, char* argv[])
                     //If the error is below 5px it counts as an accurate estimate
                     if (error < 5.0)
                         accurateH++;
+
+                    if (isIllum){
+                        i_validH++;
+                        i_cornerErr += error;
+                        if (error < 5.0){
+                            i_accurateH++;
+                        }
+                    }
+                    else if (isView){
+                        v_validH++;
+                        v_cornerErr += error;
+                        if (error < 5.0){
+                            v_accurateH++;
+                        }
+                    }
 
                     break; //We found this candidate so we stop
                 }
@@ -619,14 +657,22 @@ int main(int argc, char* argv[])
     double i_Recall5_sum = 0.0;
     double i_Recall10_sum = 0.0;
     double i_AP10_sum = 0.0;
+    double i_AfterRecall5_sum = 0.0;
+    double i_AfterRecall10_sum = 0.0;
+    double i_AfterAP10_sum = 0.0;
     double i_timeSum = 0.0;
+    double i_verifyTimeSum = 0.0;
     size_t i_count = 0;
 
     //Metric sums and counts for viewpoint sequences
     double v_Recall5_sum = 0.0;
     double v_Recall10_sum = 0.0;
     double v_AP10_sum = 0.0;
+    double v_AfterRecall5_sum = 0.0;
+    double v_AfterRecall10_sum = 0.0;
+    double v_AfterAP10_sum = 0.0;
     double v_timeSum = 0.0;
+    double v_verifyTimeSum = 0.0;
     size_t v_count = 0;
 
     //Calculates the values for each query
@@ -644,13 +690,17 @@ int main(int argc, char* argv[])
 
         //id the category from the query's sequence name
         string queryId = queries[i].getImageId();
-
+        
         if(queryId.substr(0, 2) == "i_")
         {
             i_Recall5_sum += recall5;
             i_Recall10_sum += recall10;
             i_AP10_sum += ap10;
+            i_AfterRecall5_sum += afterRecall5;
+            i_AfterRecall10_sum += afterRecall10;
+            i_AfterAP10_sum += afterAP10;
             i_timeSum += searchTime[i];
+            i_verifyTimeSum += verifyTime[i];
             i_count++;
         }
         else if(queryId.substr(0, 2) == "v_")
@@ -658,7 +708,11 @@ int main(int argc, char* argv[])
             v_Recall5_sum += recall5;
             v_Recall10_sum += recall10;
             v_AP10_sum += ap10;
+            v_AfterRecall5_sum += afterRecall5;
+            v_AfterRecall10_sum += afterRecall10;
+            v_AfterAP10_sum += afterAP10;
             v_timeSum += searchTime[i];
+            v_verifyTimeSum += verifyTime[i];
             v_count++;
         }
 
@@ -730,17 +784,17 @@ int main(int argc, char* argv[])
     outFile << "MeanAfterMAP@10: "     << meanAfterAP10 << endl;
 
 
-    //We calcualate the average retrieval, verification and total time per query
-    double meanVerifyTime = totalVerifyTime / queries.size();
+    //We calculate the average retrieval, verification and total time per query
+    double meanVerifyTime = queries.empty() ? 0.0 : totalVerifyTime / queries.size();
+    double totalRelevantPairs = queries.empty() ? 1.0 : queries.size() * 5.0;
 
     outFile << "AverageCandidateTimeMs: " << meanSearchTime << endl;
     outFile << "AverageVerificationTimeMs: " << meanVerifyTime << endl;
     outFile << "AverageTotalTimeMs: " << meanSearchTime + meanVerifyTime << endl;
 
-    //To calculate the rates we use the sum of relevant image pairs, which is
-    //115, since we have 23 queries and 5 relevant images, so 23 * 5
-    outFile << "ValidHomographyRate: " << validH / 115.0 << endl;
-    outFile << "AccurateHomographyRate5px: " << accurateH / 115.0 << endl;
+    //To calculate the rates we use the sum of relevant image pairs (23 * 5 = 115)
+    outFile << "ValidHomographyRate: " << validH / totalRelevantPairs << endl;
+    outFile << "AccurateHomographyRate5px: " << accurateH / totalRelevantPairs << endl;
 
     //We get the average of only the measured corner errors
     outFile << "MeanCornerErrorPx: ";
@@ -759,24 +813,59 @@ int main(int argc, char* argv[])
     //Write the mean stats for the illumination queries
     if(i_count > 0)
     {
+        double i_candTime = i_timeSum / i_count;
+        double i_verTime = i_verifyTimeSum / i_count;
+        double i_pairs = i_count * 5.0;
+
         outFile << "\nIllumination\n";
         outFile << "Queries: " << i_count << "\n";
-        outFile << "Mean Recall@5: " << i_Recall5_sum / i_count << "\n";
-        outFile << "Mean Recall@10: " << i_Recall10_sum / i_count << "\n";
-        outFile << "mAP@10: " << i_AP10_sum / i_count << "\n";
-        outFile << "Average query time: " << i_timeSum / i_count << "\n";
+        outFile << "MeanBeforeRecall@5: " << i_Recall5_sum / i_count << "\n";
+        outFile << "MeanBeforeRecall@10: " << i_Recall10_sum / i_count << "\n";
+        outFile << "MeanBeforeMAP@10: " << i_AP10_sum / i_count << "\n";
+        outFile << "MeanAfterRecall@5: " << i_AfterRecall5_sum / i_count << "\n";
+        outFile << "MeanAfterRecall@10: " << i_AfterRecall10_sum / i_count << "\n";
+        outFile << "MeanAfterMAP@10: " << i_AfterAP10_sum / i_count << "\n";
+        outFile << "AverageCandidateTimeMs: " << i_candTime << "\n";
+        outFile << "AverageVerificationTimeMs: " << i_verTime << "\n";
+        outFile << "AverageTotalTimeMs: " << i_candTime + i_verTime << "\n";
+        outFile << "ValidHomographyRate: " << i_validH / i_pairs << "\n";
+        outFile << "AccurateHomographyRate5px: " << i_accurateH / i_pairs << "\n";
+        outFile << "MeanCornerErrorPx: ";
+        if (i_validH > 0){
+            outFile << i_cornerErr / i_validH << "\n";
+        }
+        else{
+            outFile << "NA\n";
+        }
     }
 
     //Write the mean stats for the viewpoint queries
     if(v_count > 0)
     {
+        double v_candTime = v_timeSum / v_count;
+        double v_verTime = v_verifyTimeSum / v_count;
+        double v_pairs = v_count * 5.0;
+
         outFile << "\nViewpoint\n";
         outFile << "Queries: " << v_count << "\n";
-        outFile << "Mean Recall@5: " << v_Recall5_sum / v_count << "\n";
-        outFile << "Mean Recall@10: " << v_Recall10_sum / v_count << "\n";
-        outFile << "mAP@10: " << v_AP10_sum / v_count << "\n";
-        outFile << "Average query time: " << v_timeSum / v_count << "\n";
+        outFile << "MeanBeforeRecall@5: " << v_Recall5_sum / v_count << "\n";
+        outFile << "MeanBeforeRecall@10: " << v_Recall10_sum / v_count << "\n";
+        outFile << "MeanBeforeMAP@10: " << v_AP10_sum / v_count << "\n";
+        outFile << "MeanAfterRecall@5: " << v_AfterRecall5_sum / v_count << "\n";
+        outFile << "MeanAfterRecall@10: " << v_AfterRecall10_sum / v_count << "\n";
+        outFile << "MeanAfterMAP@10: " << v_AfterAP10_sum / v_count << "\n";
+        outFile << "AverageCandidateTimeMs: " << v_candTime << "\n";
+        outFile << "AverageVerificationTimeMs: " << v_verTime << "\n";
+        outFile << "AverageTotalTimeMs: " << v_candTime + v_verTime << "\n";
+        outFile << "ValidHomographyRate: " << v_validH / v_pairs << "\n";
+        outFile << "AccurateHomographyRate5px: " << v_accurateH / v_pairs << "\n";
+        outFile << "MeanCornerErrorPx: ";
+        if (v_validH > 0){
+            outFile << v_cornerErr / v_validH << "\n";
+        }
+        else{
+            outFile << "NA\n";
+        }
     }
-
     return 0;
 }
