@@ -25,3 +25,15 @@ bool SVD::computeNullSpace(const Eigen::MatrixXd& matrix, Eigen::VectorXd& h) co
     h = svd.matrixV().col(8);
     return true;
 }
+
+// check if matrix is invertible utlizing singular values
+bool SVD::isInvertible(const Eigen::Matrix3d& H, double eRank) const
+{
+    if (!H.allFinite()) {
+        return false;
+    }
+    Eigen::JacobiSVD<Eigen::Matrix3d> svdH(H);
+    const Eigen::Vector3d s = svdH.singularValues();
+    // check if singular values comparison are valid using formula
+    return (s.allFinite() && s(0) > 0.0 && (s(2) / s(0)) > eRank);
+}
