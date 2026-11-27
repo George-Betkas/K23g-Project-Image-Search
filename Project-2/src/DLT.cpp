@@ -122,15 +122,22 @@ bool DLT::computeHomography(const vector<Eigen::Vector2d>& startPoints, const ve
     H.row(2) << h(6), h(7), h(8);
 
     // reject non invertible matrix(determinant close to 0) or matrix with Nan or infinity elements inside it
-    if (!H.allFinite() || abs(H.determinant()) < 1e-12){
+    if (!H.allFinite()) {
         return false;
     }
-     // denormalize the matrix using the provided transformation matrices
+
+    // denormalize the matrix using the provided transformation matrices
     H = Th.inverse() * H * T;
 
     // check if H is still valid
     if (!H.allFinite()){
         return false;
     }
+
+   // check finiteness and scale-invariant invertibility (sigma3 / sigma1 > 1e-12)
+    if (!svd.isInvertible(H)) {
+        return false;
+    }
+
     return true;
 }
