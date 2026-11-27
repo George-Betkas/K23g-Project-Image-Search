@@ -32,8 +32,8 @@ bool DLT::normalizePoints(const vector<Eigen::Vector2d>& startPoints, const vect
     for (size_t i = 0; i < m; i++) {
         nx += startPoints[i].x();
         ny += startPoints[i].y();
-        nv += endPoints[i].x();
-        nu += endPoints[i].y();
+        nu += endPoints[i].x();
+        nv += endPoints[i].y();
     }
     
     // compute the centroid of the points
@@ -53,8 +53,8 @@ bool DLT::normalizePoints(const vector<Eigen::Vector2d>& startPoints, const vect
     ds /= dm;
     double de = 0.0;
     for (size_t i = 0; i < m; i++){
-        double dx = endPoints[i].x() - nv;
-        double dy = endPoints[i].y() - nu;
+        double dx = endPoints[i].x() - nu;
+        double dy = endPoints[i].y() - nv;
         de += sqrt(dx * dx + dy * dy);
     }
     de /= dm;
@@ -69,7 +69,7 @@ bool DLT::normalizePoints(const vector<Eigen::Vector2d>& startPoints, const vect
 
     // create the transformation matrices
     T = createT(nx, ny, sS);
-    Th = createT(nv, nu, sE);
+    Th = createT(nu, nv, sE);
     normStart.resize(m); 
     normEnd.resize(m);
     // store normalized point values in the appropriate vectors
