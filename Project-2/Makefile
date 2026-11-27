@@ -35,14 +35,18 @@ OBJS = $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o, $(SRCS))
 # Executables
 EXEC = verify
 
+RUN_EXPS = run_experiments_2
 
 # Default Target
-all: $(EXEC) 
+all: $(EXEC) $(RUN_EXPS)
 
 # Rules for building the main search executable
 $(EXEC): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LIBS)
 
+# Build the experiment runner
+$(RUN_EXPS): $(SRC_DIR)/run_experiments_2.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $<
 
 # Rules for building object files in build/
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
@@ -54,6 +58,6 @@ $(BUILD_DIR):
 
 # Clean target
 clean: 
-	rm -f $(BUILD_DIR)/* $(EXEC) 
+	rm -f $(BUILD_DIR)/* $(EXEC) $(RUN_EXPS)
 
 .PHONY: all clean
