@@ -46,12 +46,16 @@ bool DLT::normalizePoints(const vector<Eigen::Vector2d>& startPoints, const vect
     // compute the euclidean distance from the centroid to each point and sum them up
     double ds = 0.0;
     for (size_t i = 0; i < m; i++){
-        ds += sqrt(pow((startPoints[i].x() - nx), 2) + pow((startPoints[i].y() - ny), 2));
+        double dx = startPoints[i].x() - nx;
+        double dy = startPoints[i].y() - ny;
+        ds += sqrt(dx * dx + dy * dy);
     }
     ds /= dm;
     double de = 0.0;
     for (size_t i = 0; i < m; i++){
-        de += sqrt(pow((endPoints[i].x() - nv), 2) + pow((endPoints[i].y() - nu), 2));
+        double dx = endPoints[i].x() - nv;
+        double dy = endPoints[i].y() - nu;
+        de += sqrt(dx * dx + dy * dy);
     }
     de /= dm;
     // check if d values are valid and not close to zero
