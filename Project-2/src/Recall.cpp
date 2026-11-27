@@ -178,30 +178,41 @@ void rerankCandidates(std::vector<Candidate>& candidates,std::vector<SearchResul
 //truth reference homography Hgt
 double computeCornerError(const Eigen::Matrix3d H, const Eigen::Matrix3d& Hgt, int width, int height)
 {
-    //Pixel coordinates start from 0, so the last pixel is at (w-1, h-1)
-    Eigen::Vector2d corners[4];
-    corners[0] << 0,0;
-    corners[1] << width - 1, 0;
-    corners[2] << width - 1, height - 1;
-    corners[3] << 0, height -1;
+    // check if values are valid
+    if (width <= 0 || height <= 0 || !H.allFinite() || !Hgt.allFinite())
+    {
+        return -1.0;
+    }
 
+    // Pixel coordinates start from 0, so the last pixel is at (w-1, h-1)
+    Eigen::Vector2d corners[4];
+    corners[0] << 0.0, 0.0;
+    corners[1] << static_cast<double>(width - 1), 0.0;
+    corners[2] << static_cast<double>(width - 1), static_cast<double>(height - 1);
+    corners[3] << 0.0, static_cast<double>(height - 1);
+
+    const double eProj = 1e-12;
+    const double hRow2Norm = H.row(2).norm();
+    const double hgtRow2Norm = Hgt.row(2).norm();
     double totalErr = 0.0;
 
-    for(int i = 0; i<4; i++)
-    {
+    for (int i = 0; i<4; i++){
         //Converts x,y coords to x,y,1 so we can apply the homography
         Eigen::Vector3d point = corners[i].homogeneous();
+        double pNorm = point.norm();
 
         //Projects the same query corner using the homographies
-        Eigen::Vector3d prediction = H*point;
-        Eigen::Vector3d expected = Hgt*point;
+        Eigen::Vector3d prediction = H * point;
+        Eigen::Vector3d expected = Hgt * point;
 
-        //We must have finite coordinates and a divisor that is not 0
-        if (!prediction.allFinite() || !expected.allFinite() || prediction.z() == 0.0 || expected.z() == 0.0)
-        {
+        // compute limit for formula with 3rd cooridnate (z) check
+        double limPred = eProj * hRow2Norm * pNorm;
+        double limExp  = eProj * hgtRow2Norm * pNorm;
+
+        // Reject non-finite results and near-zero homogeneous denominators
+        if (!prediction.allFinite() || !expected.allFinite() || abs(prediction.z()) <= limPred || abs(expected.z()) <= limExp){
             return -1.0;
         }
-
         //Converts (a,b,c) to (a/c, b/c)
         Eigen::Vector2d predictedPixel = prediction.hnormalized();
         Eigen::Vector2d expectedPixel = expected.hnormalized();
@@ -211,7 +222,7 @@ double computeCornerError(const Eigen::Matrix3d H, const Eigen::Matrix3d& Hgt, i
         {
             return -1.0;
         }
-
+    
         //Adds the euclidean distance between the two positions
         totalErr += (predictedPixel - expectedPixel).norm();
     }
