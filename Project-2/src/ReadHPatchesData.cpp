@@ -213,65 +213,142 @@ bool LoadBoVWCacheTxt(const string& cachePath, vector<Image>& queries, vector<Im
     return true; // we reached the end, so no problems encountered
 }
 
-// save in a bin file the cache of image data
+namespace {
+constexpr uint32_t SIFT_CACHE_MAGIC = 0x53465432; // "SFT2"
+}
+
+//Saves SIFT data in uint8 if possible to achieve lowest space capacity
 bool SaveSiftCache(const string& cachePath, const Image& img)
 {
+    const auto& data = img.getImageData();
+
+    // Detect the most compact lossless representation for coords and descriptors
+    bool coordsAreFloat = true;
+    bool descsAreU8 = true;
+    bool descsAreFloat = true;
+
+    for (const SiftData& point : data) {
+        if (point.descriptors.size() != 128) return false;
+
+        if (coordsAreFloat) {
+            if (static_cast<double>(static_cast<float>(point.coords[0])) != point.coords[0] ||
+                static_cast<double>(static_cast<float>(point.coords[1])) != point.coords[1]) {
+                coordsAreFloat = false;
+            }
+        }
+        for (double v : point.descriptors) {
+            if (descsAreU8 && !(v >= 0.0 && v <= 255.0 && static_cast<double>(static_cast<uint8_t>(v)) == v)) {
+                descsAreU8 = false;
+            }
+            if (descsAreFloat && static_cast<double>(static_cast<float>(v)) != v) {
+                descsAreFloat = false;
+            }
+        }
+    }
+
+    uint8_t coordType = coordsAreFloat ? 0 : 1;               // 0: float, 1: double
+    uint8_t descType = descsAreU8 ? 0 : (descsAreFloat ? 1 : 2); // 0: uint8_t, 1: float, 2: double
+
     ofstream out(cachePath, ios::binary);
     if (!out) return false;
 
-    const auto& data = img.getImageData();
-
-    // Saves the image dimensions and the keypoint count
     int width = img.getWidth();
     int height = img.getHeight();
     int count = static_cast<int>(data.size());
 
-    out.write((const char*)&width, sizeof(width));
-    out.write((const char*)&height, sizeof(height));
-    out.write((const char*)&count, sizeof(count));
+    out.write(reinterpret_cast<const char*>(&SIFT_CACHE_MAGIC), sizeof(SIFT_CACHE_MAGIC));
+    out.write(reinterpret_cast<const char*>(&coordType), sizeof(coordType));
+    out.write(reinterpret_cast<const char*>(&descType), sizeof(descType));
+    out.write(reinterpret_cast<const char*>(&width), sizeof(width));
+    out.write(reinterpret_cast<const char*>(&height), sizeof(height));
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
 
-    // For every keypoint we store its x, y coordinates and its descriptor values
+    uint8_t u8Buf[128];
+    float f32Buf[128];
+
     for (const SiftData& point : data) {
-        if (point.descriptors.size() != 128) return false;
+        if (coordType == 0) {
+            float xy[2] = { static_cast<float>(point.coords[0]), static_cast<float>(point.coords[1]) };
+            out.write(reinterpret_cast<const char*>(xy), sizeof(xy));
+        } else {
+            out.write(reinterpret_cast<const char*>(point.coords.data()), 2 * sizeof(double));
+        }
 
-        out.write((const char*)(point.coords.data()), 2 * sizeof(double));
-        out.write((const char*)(point.descriptors.data()), 128 * sizeof(double));
+        if (descType == 0) {
+            for (int d = 0; d < 128; ++d) u8Buf[d] = static_cast<uint8_t>(point.descriptors[d]);
+            out.write(reinterpret_cast<const char*>(u8Buf), sizeof(u8Buf));
+        } else if (descType == 1) {
+            for (int d = 0; d < 128; ++d) f32Buf[d] = static_cast<float>(point.descriptors[d]);
+            out.write(reinterpret_cast<const char*>(f32Buf), sizeof(f32Buf));
+        } else {
+            out.write(reinterpret_cast<const char*>(point.descriptors.data()), 128 * sizeof(double));
+        }
     }
 
+    out.flush();
+    bool ok = out.good();
     out.close();
-    return out.good();
+    if (!ok) {
+        error_code ec;
+        fs::remove(cachePath, ec);
+        return false;
+    }
+    return true;
 }
 
-// load image data from bin cache shift file 
+// load image data from compact bin cache file and converts directly into double values
 bool LoadSiftCache(const string& cachePath, Image& img)
 {
     ifstream in(cachePath, ios::binary);
     if (!in) return false;
 
-    // Reads and checks the image dimensions and number of keypoints
-    int width, height, count;
-    if (!in.read((char*)&width, sizeof(width)) ||
-        !in.read((char*)&height, sizeof(height)) ||
-        !in.read((char*)&count, sizeof(count))) {
-        return false;
-    }
-    if (width <= 0 || height <= 0 || count < 0){
-        return false;
-    }
-    vector<SiftData> data(count);
+    uint32_t magic = 0;
+    uint8_t coordType = 0, descType = 0;
+    int width = 0, height = 0, count = 0;
 
-    // For every keypoint we read its coordinates along with descriptor values
-    for (SiftData& point : data){
-        if (!in.read((char*)(point.coords.data()), 2 * sizeof(double))){
-            return false;
+    if (!in.read(reinterpret_cast<char*>(&magic), sizeof(magic)) ||
+        magic != SIFT_CACHE_MAGIC ||
+        !in.read(reinterpret_cast<char*>(&coordType), sizeof(coordType)) ||
+        !in.read(reinterpret_cast<char*>(&descType), sizeof(descType)) ||
+        !in.read(reinterpret_cast<char*>(&width), sizeof(width)) ||
+        !in.read(reinterpret_cast<char*>(&height), sizeof(height)) ||
+        !in.read(reinterpret_cast<char*>(&count), sizeof(count))) {
+        return false;
+    }
+    if (width <= 0 || height <= 0 || count < 0 || coordType > 1 || descType > 2) {
+        return false;
+    }
+
+    vector<SiftData> data(count);
+    uint8_t u8Buf[128];
+    float f32Buf[128];
+
+    for (SiftData& point : data) {
+        if (coordType == 0) {
+            float xy[2];
+            if (!in.read(reinterpret_cast<char*>(xy), sizeof(xy))) return false;
+            point.coords[0] = static_cast<double>(xy[0]);
+            point.coords[1] = static_cast<double>(xy[1]);
+        } else {
+            if (!in.read(reinterpret_cast<char*>(point.coords.data()), 2 * sizeof(double))) {
+                return false;
+            }
         }
-        // each descriptor is of size 128
+
         point.descriptors.resize(128);
-        if (!in.read((char*)(point.descriptors.data()), 128 * sizeof(double))){
-            return false;
+        if (descType == 0) {
+            if (!in.read(reinterpret_cast<char*>(u8Buf), sizeof(u8Buf))) return false;
+            for (int d = 0; d < 128; ++d) point.descriptors[d] = static_cast<double>(u8Buf[d]);
+        } else if (descType == 1) {
+            if (!in.read(reinterpret_cast<char*>(f32Buf), sizeof(f32Buf))) return false;
+            for (int d = 0; d < 128; ++d) point.descriptors[d] = static_cast<double>(f32Buf[d]);
+        } else {
+            if (!in.read(reinterpret_cast<char*>(point.descriptors.data()), 128 * sizeof(double))) {
+                return false;
+            }
         }
     }
-    // Update the image after all keypoints have been read successfully
+
     img.setWidth(width);
     img.setHeight(height);
     img.setImageData(data);
