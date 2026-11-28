@@ -212,7 +212,7 @@ int main(int argc, char* argv[])
         {
             // Get random S SIFT descriptors from training set of HPatches
             cout << "Get SIFT descriptors from training set HPatches" << endl;
-            vector<vector<double>> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, gen, "data/sift", recompute);
+            vector<vector<double>> trainDescs = GetHPatchesTrainingDescriptors(hpFile, S, gen, "", recompute);
             cout << "Train Kmeans with K=" << vocab << endl;
             KResult kRes = runKMeans(trainDescs, vocab, seed);
             centroids = kRes.centroids;
@@ -247,7 +247,7 @@ int main(int argc, char* argv[])
                 Image img(imageId, "hpatches", given_set);
 
                 // make sure we have found and stored image data
-                if (!EnsureSiftLoaded(img, hpFile, mirFile, "data/sift", recompute))
+                if (!EnsureSiftLoaded(img, hpFile, mirFile, "", recompute))
                 {
                     continue;
                 }
@@ -280,7 +280,7 @@ int main(int argc, char* argv[])
 
             Image img(imgPath.filename().string(), "mirflickr", "distractor");
             // do the same for the mirflickr dataset, ensure we have saved descriptors and have image data available
-            if (!EnsureSiftLoaded(img, hpFile, mirFile, "data/sift", recompute))
+            if (!EnsureSiftLoaded(img, hpFile, mirFile, "", recompute))
             {
                 continue;
             }

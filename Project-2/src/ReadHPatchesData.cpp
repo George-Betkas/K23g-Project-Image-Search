@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <numeric>
 #include <algorithm>
+#include <cstdint>
 
 // for convenience
 using namespace std;
@@ -23,8 +24,8 @@ fs::path ResolveImagePath(const string& imageId, const string& hpFile, const str
 bool EnsureSiftLoaded(Image& img, const string& hpFile, const string& mirFile,
                       const string& siftCacheDir, bool forceRecompute)
 {
-    // if image data is not empty, then we have loaded the sift
-    if (!img.getImageData().empty()) {
+    // if image data is not empty and we dont need to recompute, then we have loaded the sift
+    if (!forceRecompute && !img.getImageData().empty()) {
         return true;
     }
     string cacheFile;
@@ -315,7 +316,7 @@ bool LoadSiftCache(const string& cachePath, Image& img)
         !in.read(reinterpret_cast<char*>(&count), sizeof(count))) {
         return false;
     }
-    if (width <= 0 || height <= 0 || count < 0 || coordType > 1 || descType > 2) {
+    if (width <= 0 || height <= 0 || count <= 0 || coordType > 1 || descType > 2) {
         return false;
     }
 
