@@ -6,72 +6,88 @@
 
 using namespace std;
 
-// find matches of points between two images based on their descriptors
 bool RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
-    // clear matches and reset counter for new pair of images
     matches.clear();
     matches_count = 0;
-    // get image data
     const auto& img1data = img1.getImageData();
     const auto& img2data = img2.getImageData();
-
-    // keep size of image data from each image
     const size_t n1 = img1data.size();
     const size_t n2 = img2data.size();
 
-    // if we dont have at least one point in the first and 2 in the second return
-    if (n1 == 0 || n2 < 2){
+    if (n1 == 0 || n2 < 2) {
         return false;
     }
-    // we use a dynamic 2d matrix with row major property
+    
+    //Uses a fixed column size since we know SIFT descriptors have 128 dimensions
+    using DescMatrix = Eigen::Matrix<double, Eigen::Dynamic, 128, Eigen::RowMajor>;
     using RowMatrixXd = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
-    // make one for the first and another for the second image
-    RowMatrixXd A(n1, 128), B(n2, 128);
-    // save to the matrices each descriptor at each row of the matrix
-    for (size_t i = 0; i < n1; i++){
-        A.row(i) = Eigen::Map<const Eigen::RowVectorXd>(img1data[i].descriptors.data(), 128);
+
+    //Stores the descriptors of each image as rows for the matrix
+    DescMatrix A(n1, 128), B(n2, 128);
+
+    //Maps the descriptor data with fixed-size vectors
+    for (size_t i = 0; i < n1; ++i) {
+        A.row(i) = Eigen::Map<const Eigen::Matrix<double, 1, 128>>(img1data[i].descriptors.data());
     }
-    for (size_t i = 0; i < n2; i++){
-        B.row(i) = Eigen::Map<const Eigen::RowVectorXd>(img2data[i].descriptors.data(), 128);
+    for (size_t i = 0; i < n2; ++i) {
+        B.row(i) = Eigen::Map<const Eigen::Matrix<double, 1, 128>>(img2data[i].descriptors.data());
     }
-    // keep in column vectors the squared euclidean norm for each descriptor in each row of the matrix images
+
+    //We precompute the squared norms to use it multiple distances
     const Eigen::VectorXd a2 = A.rowwise().squaredNorm();
     const Eigen::VectorXd b2 = B.rowwise().squaredNorm();
-
-    // Compute all dot products (a_i . b_j) via matrix multiplication
-    const RowMatrixXd dot = A * B.transpose();
-
-    // criterion of Lowe now needs the squared rho, because we avoid the square root version
+    //We access the norms directly with pointer
+    const double* b2Ptr = b2.data(); 
     const double rho2 = rho * rho;
-    for (size_t i = 0; i < n1; ++i) {
-        double min1 = std::numeric_limits<double>::max();
-        double min2 = std::numeric_limits<double>::max();
-        size_t best_j = n2;
 
-        const double av2 = a2(i);
-        // compute the dot product
-        const double* dotRow = dot.row(i).data();
+    //We transpose B only once and we use the default colmnMajor
+    const Eigen::Matrix<double, 128, Eigen::Dynamic> Bt = B.transpose();
 
-        for (size_t j = 0; j < n2; ++j) {
-            const double bv2 = b2(j);
-            // using formula for faster computations: ||a_i - b_j||^2 = ||a_i||^2 + ||b_j||^2 - 2 * (a_i . b_j)
-            const double d = max(0.0, av2 + bv2 - 2.0 * dotRow[j]); // avoid negative value if descriptors are identical and result might not be exactly zero
-            if (d < min1) {
-                min2 = min1;
-                min1 = d;
-                best_j = j;
-            } else if (d < min2) {
-                min2 = d;
+    //We will process 128 descriptors at a time in a block to reduce memory usage
+    constexpr size_t BLOCK = 128;
+    //We use a reusable matrix instead of storing all n1*n2 products
+    RowMatrixXd dotBlock(min(BLOCK, n1), n2);
+
+    //Processes first image in 128 sized blocks
+    for (size_t i0 = 0; i0 < n1; i0 += BLOCK) {
+        const size_t rows = min(BLOCK, n1 - i0);
+        //We multiply the current block with the entire transposed B
+        //We use noalias to avoid any temporary matrix
+        dotBlock.topRows(rows).noalias() = A.middleRows(i0, rows) * Bt;
+
+        //We examine every descriptor of the block
+        for (size_t r = 0; r < rows; ++r) {
+            const size_t i = i0 + r;
+            double min1 = std::numeric_limits<double>::max();
+            double min2 = std::numeric_limits<double>::max();
+            size_t best_j = n2;
+
+            const double av2 = a2(i); 
+            //We get the row of dot products in the current block
+            const double* dotRow = dotBlock.row(r).data();
+
+            //Compares the descriptor with every descriptor of image b
+            for (size_t j = 0; j < n2; ++j) {
+
+                //Computes squared distances with precomputed norms to save time
+                const double d = max(0.0, av2 + b2Ptr[j] - 2.0 * dotRow[j]);
+                if (d < min1) {
+                    min2 = min1;
+                    min1 = d;
+                    best_j = j;
+                } else if (d < min2) {
+                    min2 = d;
+                }
+            }
+
+            if (best_j < n2 && min1 < rho2 * min2) {
+                //Constructs the match directly
+                matches.emplace_back(img1data[i].coords, img2data[best_j].coords);
             }
         }
-
-        // Lowe's ratio test in squared form
-        if (best_j < n2 && min1 < rho2 * min2){
-            matches.push_back(make_pair(img1data[i].coords, img2data[best_j].coords));
-        }
     }
+
     matches_count = matches.size();
-    // return successfully if we have found matches else false
     return matches_count != 0;
 }
 
@@ -112,35 +128,40 @@ bool RANSAC::findSampling(mt19937& gen, vector<Eigen::Vector2d>& startPoints, ve
     return true;
 }
 
-
-double RANSAC::reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d& startPoint, const Eigen::Vector2d& endPoint) const
+double RANSAC::reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d& startPoint, const Eigen::Vector2d& endPoint, double h2Limit, double pNorm, double tau2) const
 {
-    //Tolerance for the projection
-    const double eProj = 1e-12;
-
-    //Converts the point to homogeneous coords (a,b,1)
-    Eigen::Vector3d p = startPoint.homogeneous(); 
-
-    //We apply H to get the homogeneous point (a,b,c)
-    Eigen::Vector3d proj = H* p; 
-
-    //We compute the minimum acceptable c
-    double limit = eProj * H.row(2).norm() * p.norm();
-
-    //We reject invalid projections, Nan or inf, before dividing with c
-    if(!proj.allFinite() || abs(proj.z()) <= limit)
-        return -1.0; // Our own return value 
-
-    //We convert the projection point to image coords (a/c, b/c)
-    Eigen::Vector2d predicted = proj.hnormalized();
-
-    //Same check 
-    if(!predicted.allFinite())
+    const double x = startPoint.x();
+    const double y = startPoint.y();
+    
+    //Calculates the 3rd homogeneous coordinate first
+    const double pz = H(2, 0) * x + H(2, 1) * y + H(2, 2);
+    //We se precomputed norms to check whether the denominator is close to zero
+    if (!isfinite(pz) || abs(pz) <= h2Limit * pNorm) {
         return -1.0;
+    }
 
-    //We return the euclidean distance from the prediction to
-    //the real matched point coords
-    return(endPoint - predicted).norm();
+    const double invZ = 1.0 / pz;
+    //Calculates the projected coordinates directly without conversions to homogeneous
+    const double px = (H(0, 0) * x + H(0, 1) * y + H(0, 2)) * invZ;
+    const double py = (H(1, 0) * x + H(1, 1) * y + H(1, 2)) * invZ;
+
+    //Rejects invalid projections
+    if (!isfinite(px) || !isfinite(py)) {
+        return -1.0;
+    }
+
+    //Calculates the squared distance from the projected point and the actual point
+    const double dx = endPoint.x() - px;
+    const double dy = endPoint.y() - py;
+    const double err2 = dx * dx + dy * dy;
+
+    //Reject outliers using squared distance to avoid sqrt calculations
+    if (err2 >= tau2) {
+        return -1.0;
+    }
+
+    //We end up calculating the error only for inliers 
+    return sqrt(err2);
 }
 
 bool RANSAC::isSampleDegenerate(const std::vector<Eigen::Vector2d>& points) const
@@ -282,13 +303,22 @@ bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Ei
     if (!dlt.computeHomography(refitStart, refitEnd, H_refit)){
         return false;
     }
-    // Re-evaluate all matches under the refined homography
+   // Re-evaluate all matches under the refined homography
+    const double eProj = 1e-12;
+    const double h2Limit = eProj * H_refit.row(2).norm();
+    const double tau2 = tau * tau;
+
     int finalInliers = 0;
     vector<double> finalErrors;
     finalErrors.reserve(matches.size());
-    for (size_t i = 0; i < matches.size(); i++){
-        double err = reprojectionError(H_refit, matches[i].first, matches[i].second);
-        if (err != -1 && err < tau) {
+
+    for (size_t i = 0; i < matches.size(); i++) {
+        const double x = matches[i].first.x();
+        const double y = matches[i].first.y();
+        const double pNorm = sqrt(x * x + y * y + 1.0);
+
+        double err = reprojectionError(H_refit, matches[i].first, matches[i].second, h2Limit, pNorm, tau2);
+        if (err >= 0.0 && err < tau) {
             ++finalInliers; // compute final inliers
             finalErrors.push_back(err);
         }
@@ -304,74 +334,110 @@ bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Ei
     return true;
 }
 
-// compare the two images using the ransac algorithm
- bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, 
-                            std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
 {
-    // initialize output values
+    // Initialize output values
     H.setIdentity();
     inLiers = 0;
     MedianError = -1.0;
-    // find matches with the criterion of Lowe as well
-    if (!findmatches(img1, img2, rho)){
+
+    // Find matches with Lowe's ratio test
+    if (!findmatches(img1, img2, rho)) {
         return false;
     }
-    if (getMatchCount() < 4){
+    if (getMatchCount() < 4) {
         return false;
     }
-    BestModel best;
+
+    BestModel best = {false, Eigen::Matrix3d::Identity(), {}, 0, -1.0};
     int limit = Tmax;
+
+    //Reserves memory for the samples required by DLT
     vector<Eigen::Vector2d> sampleStart;
     vector<Eigen::Vector2d> sampleEnd;
-    for (int i = 1; i <= Tmax; i ++){
-        if (adaptive && i > limit){
+    sampleStart.reserve(4);
+    sampleEnd.reserve(4);
+
+    const size_t M = matches.size();
+    vector<double> pNorms(M);
+    
+    //Precomputes the norms of all source points. They remain unchanged
+    for (size_t j = 0; j < M; ++j) {
+        const double x = matches[j].first.x();
+        const double y = matches[j].first.y();
+        pNorms[j] = sqrt(x * x + y * y + 1.0);
+    }
+
+    // Hoist buffers outside the loop to avoid heap alloc/free on every trial
+    vector<size_t> currentInliers;
+    vector<double> currentErrors;
+    currentInliers.reserve(M);
+    currentErrors.reserve(M);
+
+    //Precomputes constraints to remain unchanges for every trial
+    const double eProj = 1e-12;
+    const double tau2 = tau * tau;
+
+    for (int i = 1; i <= Tmax; i++) {
+
+        if (adaptive && i > limit) {
             break;
         }
-        // if sampling failed exit
-        if (!findSampling(gen, sampleStart, sampleEnd))
-        {
+        if (!findSampling(gen, sampleStart, sampleEnd)) {
             break;
         }
-        //check degeneracy in both images
         if (isSampleDegenerate(sampleStart) || isSampleDegenerate(sampleEnd)) {
             continue;
         }
+
         Eigen::Matrix3d H_cand;
-        // compute the homography using DLT
-        if (!dlt.computeHomography(sampleStart, sampleEnd, H_cand)){
+        if (!dlt.computeHomography(sampleStart, sampleEnd, H_cand)) {
             continue;
         }
-        vector<size_t> currentInliers;
-        vector<double> currentErrors;
-        // reserve space for the vectors
-        currentInliers.reserve(matches.size());
-        currentErrors.reserve(matches.size());
-        for (size_t j = 0; j < matches.size(); j++){
-            double err = reprojectionError(H_cand, matches[j].first, matches[j].second);
-            // store the current valid inliers as well as errors
-            if (err != -1 && err < tau){
+
+        //Calculates the tolerance once per trial
+        const double h2Limit = eProj * H_cand.row(2).norm();
+        currentInliers.clear();
+        currentErrors.clear();
+        
+        //A candidate must have at least four inliers
+        const size_t minNeeded = max(static_cast<size_t>(4), static_cast<size_t>(best.inlierCount));
+
+        for (size_t j = 0; j < M; j++) {
+
+            // Early exit if remaining matches cannot reach at least max(4, best.inlierCount)
+            if (currentInliers.size() + (M - j) < minNeeded) {
+                break;
+            }
+
+            //Evaluates every match with the precomputed norms and the squared threshold
+            double err = reprojectionError(H_cand, matches[j].first, matches[j].second, h2Limit, pNorms[j], tau2);
+            if (err >= 0.0 && err < tau) {
                 currentInliers.push_back(j);
                 currentErrors.push_back(err);
             }
         }
-        if (currentInliers.empty()) {
-            continue; // No match agreed with H
+
+        const int currCount = static_cast<int>(currentInliers.size());
+        // Skip median sorting and BestModel copying if this trial cannot tie or beat best
+        if (currCount < 4 || currCount < best.inlierCount) {
+            continue;
         }
-        // recompute adaptive limit when inlier count increases
+
         int countOldInliers = best.inlierCount;
-        // compute the Median and create the candidate model
         double currentMedian = computeMedian(currentErrors);
-        BestModel candidate = {true, H_cand, currentInliers, static_cast<int>(currentInliers.size()), currentMedian};
-        // get best model
+        BestModel candidate = {true, H_cand, currentInliers, currCount, currentMedian};
         best = selectBest(best, candidate);
+
         if (adaptive && best.inlierCount > countOldInliers) {
-            limit = adaptiveLimit(static_cast<int>(best.inlierCount), p, limit);
+            limit = adaptiveLimit(best.inlierCount, p, limit);
         }
     }
-    // fail if no valid homography was found or the inliers were less than 4
-    if (!best.valid || best.inlierCount < 4){
-            return false;
+
+    if (!best.valid || best.inlierCount < 4) {
+        return false;
     }
+
     // Refit homography using all inliers of the best model
     return refitHomography(best.inliers, tau, H, inLiers, MedianError);
 }

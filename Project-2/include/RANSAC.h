@@ -39,7 +39,8 @@ public:
     //Updates the total trial limit by assessing the most inlier count from a homography and calculating the probability of a successful p
     int adaptiveLimit(int bestInlierCount, double p, int limit) const;
     //Projects the startPoint with H and returns its euclidean distance from the real endPoint in pixels
-    double reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d& startPoint, const Eigen::Vector2d& endPoint) const;
+    double reprojectionError(const Eigen::Matrix3d& H, const Eigen::Vector2d& startPoint, const Eigen::Vector2d& endPoint, double h2Limit,
+                            double pNorm, double tau2) const;
     //Returns true if there is a duplicate point in one image or a triplet that is almost collinear
     bool isSampleDegenerate(const std::vector<Eigen::Vector2d>& points) const;
     // compare images using ransac algorithm
