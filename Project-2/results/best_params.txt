@@ -1,0 +1,3 @@
+11 0.7 4 500
+# ID rho tau Tmax
+# MeanAfterMAP=0.8785748913 MeanTotalTimeMs=14117.35
