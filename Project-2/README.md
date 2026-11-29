@@ -53,10 +53,13 @@ Tip: You can use the -recompute flag if you want to bypass loading from the cach
 
 5. To run the experimentation script use:
    ```bash
-   ./run_experiments_2 plan
    ./run_experiments_2 validation
+   ./run_experiments_2 test
    ```
-Running `plan` displays the commands and selected parameters and `validation` executes them.
+   or for both validation and test
+   ```bash
+   ./run_experiments_2
+   ```
 
 ## Explanation of Solution, Functions and Algorithmic Choices
 
@@ -141,10 +144,6 @@ We compare the original ranking with the ranking after RANSAC using Recall@5, Re
 We evaluate homography accuracy for relevant images retrieved in the top `C`. For every valid homography, we project the four corners of the query using both the estimated homography and the HPatches ground truth, then calculate the mean distance between them. An estimate is accurate when its corner error is below 5 pixels. Both the valid and accurate homography rates use all 115 relevant pairs in the split as their denominator. The mean corner error includes only valid estimates.
 
 We measure candidate retrieval and geometric verification separately in milliseconds per query. Verification includes SIFT matching, RANSAC and reranking.
-
-### Experimentation
-
-We developed `run_experiments_2.cpp` with LLM assistance to automate the experiments. We use Exact Search to isolate the effect of the geometric verification parameters ($\rho, \tau, T_{\max}$) from ANN approximation error and index randomness. It guarantees identical, deterministic $Top_C(Q)$ candidate lists across all tested configurations, maximizes relevant pairs available for homography evaluation, and prevents biasing the selected parameters toward a specific approximate index before holding them fixed on the test set
 
 ### Experimentation
 
