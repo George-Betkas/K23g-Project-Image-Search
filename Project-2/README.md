@@ -116,8 +116,10 @@ We added a separate `SiftData` struct because it represents the full data of an 
 - `compareImages()`: Runs matching, sampling, model selection and refitting for one query-candidate pair. On success, it stores the final homography, inlier count and median error and returns `true`.
 
 
-**Matching optimization.**
+**Matching optimization.** 
 
+`with AI assistance for the optimized version that reduces total execution time by at least 30%`
+Instead of computing pairwise 128-D distances in nested loops, `findmatches()` packs descriptors into contiguous `RowMajor` Eigen matrices (`n × 128`) and evaluates squared Euclidean distances via `||a - b||² = ||a||² + ||b||² - 2(a · b)`. Squared norms and `Bᵀ` are precomputed once, and dot products are computed in blocks of 128 query descriptors using Eigen matrix multiplication (`noalias()`) into a single reusable buffer—leveraging SIMD/cache locality without allocating a full `n1 × n2` matrix. Lowe's ratio test is then applied directly on squared distances using `rho²`, eliminating all `sqrt` calls.
 
 
 ### Recall Implementation
