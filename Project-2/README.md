@@ -43,22 +43,22 @@ We use three cache directories
 
 4. You can execute the verify executable with your desired arguments. For example: 
 
-    ```bash
+   ```bash
     ./verify -hp data/hpatches -mir data/mirflickr -split data/split.txt \
     -exact -vocab 256 -S 2000 -D 1000 -set validation \
     -C 50 -rho 0.8 -tau 3 -T 2000 -p 0.99 -adaptive 1 \
     -seed 0 -o output.txt
-    ```
+   ```
 Tip: You can use the -recompute flag if you want to bypass loading from the cache file and force the recomputation of BoVW features, centroids and sift data.
 
-5. To run the experimentation script use:
-   ```bash
-   ./run_experiments_2 validation
-   ./run_experiments_2 test
-   ```
-   or for both validation and test
+5. To run the experimentation script use (includes both validation and test):
    ```bash
    ./run_experiments_2
+   ```
+Tip: In order to run the experiment script, while there is already a results folder, you have to run the following command:
+
+   ```bash
+   rm -rf results/
    ```
 
 ## Explanation of Solution, Functions and Algorithmic Choices
