@@ -60,6 +60,21 @@ Tip: In order to run the experiment script, while there is already a results fol
    ```bash
    rm -rf results/
    ```
+## Estimated Execution Time
+
+Running the experimentation script can take several hours,
+mainly due to the computational cost of SIFT matching and RANSAC.
+
+| Experiment Stage | Number of Experiments | Estimated Time |
+|------------------|-----------------------|----------------|
+| Validation       | 22                    | ~1.5 hours     |
+| Test             | 60                    | ~5 hours       |
+| Total            | 82                    | ~6.5 hours     |
+
+These execution times are based on our experimental runs.
+Actual execution times may vary depending on the hardware,
+available memory, and whether the required cache files
+have already been generated.
 
 ## Explanation of Solution, Functions and Algorithmic Choices
 
