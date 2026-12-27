@@ -1,0 +1,5 @@
+data/hpatches/
+data/mirflickr/
+*.o
+build/
+.vscode/
