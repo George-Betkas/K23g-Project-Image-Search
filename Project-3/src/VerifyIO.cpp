@@ -307,3 +307,21 @@ bool ReadMatchesTsv(const string& path, const vector<ImagePair>& expectedPairs, 
     }
     return true;
 }
+
+// Launch python3 and wait for it to finish
+void RunPython(vector<string> args)
+{
+    vector<char*> argv;
+    for (auto& arg : args) argv.push_back(arg.data());
+    argv.push_back(nullptr);
+
+    pid_t pid;
+    if (posix_spawnp(&pid, argv[0], nullptr, nullptr, argv.data(), environ) != 0)
+        throw runtime_error("Cannot launch Python");
+
+    int status;
+    pid_t done;
+    do { done = waitpid(pid, &status, 0); } while (done == -1 && errno == EINTR);
+    if (done == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        throw runtime_error("Python did not complete successfully");
+}
