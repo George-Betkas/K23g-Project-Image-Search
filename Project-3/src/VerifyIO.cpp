@@ -115,3 +115,195 @@ bool WriteMatchesTsv(const string& path, const vector<PairMatches>& records)
     }
     return out.good();
 }
+
+// Read cache/images.tsv
+bool ReadImagesCatalog(const string& cacheDir, vector<CatalogEntry>& entries, string& err)
+{
+    entries.clear();
+    ifstream in(fs::path(cacheDir) / "images.tsv");
+    if (!in){
+        err = "Cannot open images.tsv";
+        return false;
+    }
+
+    string line;
+    while (getline(in, line)){
+        if (line.empty()){
+            continue;
+        }
+        istringstream iss(line);
+        string id, path;
+        int w, h;
+        uint64_t start, count;
+        // read and save if the line is valid, otherwise return false with error message
+        if (!getline(iss, id, '\t') || !getline(iss, path, '\t') || !(iss >> w >> h >> start >> count)){
+            err = "Bad line in images.tsv";
+            return false;
+        }
+        entries.push_back({id, path, w, h, start, count});
+    }
+    return true;
+}
+
+// Jump to one image's part inside local.f32 and read its keypoints
+bool LoadLocalFeatures(const string& cacheDir, const CatalogEntry& entry, vector<SiftData>& out)
+{
+    out.clear();
+    if (entry.count == 0){
+        return true;
+    }
+    ifstream in(fs::path(cacheDir) / "local.f32", ios::binary);
+    if (!in){
+        return false;
+    }
+    // start from the correct offset in local.f32 and read entry.count rows of 132 floats each
+    in.seekg(static_cast<streamoff>(entry.start * 132 * sizeof(float)));
+    out.resize(entry.count);
+    float row[132];
+    // read each row and fill the SiftData components
+    for (uint64_t i = 0; i < entry.count; i++) {
+        if (!in.read(reinterpret_cast<char*>(row), sizeof(row))){
+            return false;
+        }
+        out[i].coords.x() = row[0];
+        out[i].coords.y() = row[1];
+        out[i].scale = row[2];
+        out[i].angle = row[3];
+        out[i].descriptors.assign(row + 4, row + 132);
+    }
+    return true;
+}
+
+// Read bovw.f32 or dino.f32
+bool ReadFloatMatrix(const string& path, size_t expectedRows, size_t expectedCols, vector<vector<double>>& out, string& err)
+{
+    out.clear();
+    if (!fs::exists(path)){
+        err = "Cannot open " + path;
+        return false;
+    }
+    size_t bytes = fs::file_size(path);
+    if (expectedRows == 0){
+        return bytes == 0;
+    }
+
+    size_t rowBytes = expectedRows * sizeof(float);
+    size_t cols = bytes / rowBytes;
+    if (bytes % rowBytes != 0 || cols == 0 || (expectedCols != 0 && cols != expectedCols)){
+        err = "Unexpected size for " + path;
+        return false;
+    }
+
+    ifstream in(path, ios::binary);
+    out.assign(expectedRows, vector<double>(cols));
+    vector<float> buf(cols);
+    // read each row and convert to double
+    for (size_t r = 0; r < expectedRows; r++){
+        if (!in.read(reinterpret_cast<char*>(buf.data()), cols * sizeof(float))){
+            err = "Failed reading " + path;
+            return false;
+        }
+        out[r].assign(buf.begin(), buf.end());
+    }
+    return true;
+}
+
+// Read lg.tsv or classic.tsv
+bool ReadMatchesTsv(const string& path, const vector<ImagePair>& expectedPairs, const unordered_map<string, uint64_t>& kpCounts, vector<PairMatches>& out, string& err)
+{
+    ifstream file(path);
+    if (!file.is_open()){
+        err = "Could not open " + path;
+        return false;
+    }
+
+    // Map each expected pair to its position in the output vector
+    unordered_map<string, size_t> pairIndex;
+    for (size_t i = 0; i < expectedPairs.size(); i++){
+        string key = expectedPairs[i].query_id + "\t" + expectedPairs[i].target_id;\
+        // Check for duplicate expected pairs
+        if (pairIndex.count(key)) {
+            err = "Duplicate expected pair: " + expectedPairs[i].query_id + " " + expectedPairs[i].target_id;
+            return false;
+        }
+        pairIndex[key] = i;
+    }
+
+    out.clear();
+    out.resize(expectedPairs.size());
+    vector<bool> seen(expectedPairs.size(), false);
+    size_t loaded = 0;
+
+    string line;
+    while (getline(file, line)){
+        if (line.empty()){
+            continue;
+        }
+
+        istringstream iss(line);
+        string qId, tId;
+        int K = 0;
+        double ms = 0.0;
+        // take care of invalid lines, unknown image ids, unexpected pairs, duplicate pairs, and out-of-bounds indices
+        if (!(iss >> qId >> tId >> K >> ms) || K < 0){
+            err = "Invalid line format in " + path;
+            return false;
+        }
+
+        auto qIt = kpCounts.find(qId);
+        auto tIt = kpCounts.find(tId);
+        if (qIt == kpCounts.end() || tIt == kpCounts.end()){
+            err = "Unknown image id in " + path;
+            return false;
+        }
+
+        auto pos = pairIndex.find(qId + "\t" + tId);
+        if (pos == pairIndex.end()){
+            err = "Unexpected pair in " + path + ": " + qId + " " + tId;
+            return false;
+        }
+
+        size_t idx = pos->second;
+        if (seen[idx]){
+            err = "Duplicate pair in " + path + ": " + qId + " " + tId;
+            return false;
+        }
+
+        uint64_t maxQ = qIt->second;
+        uint64_t maxT = tIt->second;
+
+        PairMatches& entry = out[idx];
+        entry.query_id = qId;
+        entry.target_id = tId;
+        entry.ms = ms;
+        // Read K pairs of indices
+        for (int k = 0; k < K; k++){
+            int q = -1, t = -1;
+            // Read the next pair of indices and check for validity
+            if (!(iss >> q >> t)){
+                err = "Missing match indices in " + path;
+                return false;
+            }
+            if (q < 0 || t < 0 || static_cast<uint64_t>(q) >= maxQ || static_cast<uint64_t>(t) >= maxT){
+                err = "Keypoint index out of bounds in " + path;
+                return false;
+            }
+            entry.indices.push_back({q, t});
+        }
+
+        string extra;
+        if (iss >> extra){
+            err = "Extra data at end of line in " + path;
+            return false;
+        }
+
+        seen[idx] = true;
+        loaded++;
+    }
+    // Check if all expected pairs were loaded
+    if (loaded != expectedPairs.size()){
+        err = "Missing pairs in " + path;
+        return false;
+    }
+    return true;
+}
