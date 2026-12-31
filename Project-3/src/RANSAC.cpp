@@ -8,6 +8,7 @@ using namespace std;
 
 bool RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
     matches.clear();
+    match_indices.clear();
     matches_count = 0;
     const auto& img1data = img1.getImageData();
     const auto& img2data = img2.getImageData();
@@ -83,6 +84,7 @@ bool RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
             if (best_j < n2 && min1 < rho2 * min2) {
                 //Constructs the match directly
                 matches.emplace_back(img1data[i].coords, img2data[best_j].coords);
+                match_indices.emplace_back(static_cast<int>(i), static_cast<int>(best_j));
             }
         }
     }
@@ -95,6 +97,45 @@ bool RANSAC::findmatches(const Image& img1, const Image& img2, double rho) {
 size_t RANSAC::getMatchCount() const 
 { 
     return matches_count;
+}
+
+// Getter that returns the matched keypoint index pairs
+const vector<pair<int, int>>& RANSAC::getMatchIndices() const
+{
+    return match_indices;
+}
+
+// Computes how many externally supplied matches have reprojection error < tau under H
+int RANSAC::countMatchesUnderH(const Image& img1, const Image& img2, const vector<pair<int, int>>& indexPairs,
+                            const Eigen::Matrix3d& H, double tau) const
+{
+    // check validity of H and indexPairs
+    if (!H.allFinite() || indexPairs.empty()){
+        return 0;
+    }
+    // get data from images and compute limits for reprojection error
+    const auto& d1 = img1.getImageData();
+    const auto& d2 = img2.getImageData();
+    const double h2Limit = 1e-12 * H.row(2).norm();
+    const double tau2 = tau * tau;
+
+    int count = 0;
+    // iterate over indexpairs and compute reprojection error for each pair of matches
+    for (const auto& [qi, ti] : indexPairs){
+        // check if indices are valid
+        if (qi < 0 || ti < 0 || static_cast<size_t>(qi) >= d1.size() || static_cast<size_t>(ti) >= d2.size()){
+            continue;
+        }
+        const double x = d1[qi].coords.x();
+        const double y = d1[qi].coords.y();
+        const double pNorm = sqrt(x * x + y * y + 1.0);
+        double err = reprojectionError(H, d1[qi].coords, d2[ti].coords, h2Limit, pNorm, tau2);
+        // check if error is valid and within threshold
+        if (err >= 0.0 && err < tau){
+            ++count; // increase counter
+        }
+    }
+    return count;
 }
 
 bool RANSAC::findSampling(mt19937& gen, vector<Eigen::Vector2d>& startPoints, vector<Eigen::Vector2d>& endPoints) const
@@ -334,7 +375,8 @@ bool RANSAC::refitHomography(const vector<size_t>& inlierIndices, double tau, Ei
     return true;
 }
 
-bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, 
+                        Eigen::Matrix3d& H, int& inLiers, double& MedianError)
 {
     // Initialize output values
     H.setIdentity();
@@ -345,6 +387,44 @@ bool RANSAC::compareImages(Image& img1, Image& img2, double rho, double tau, int
     if (!findmatches(img1, img2, rho)) {
         return false;
     }
+    return estimateHomography(tau, Tmax, p, adaptive, gen, H, inLiers, MedianError);
+}
+
+// compare externally supplied (query_idx, target_idx) matches using the same ransac algorithm
+bool RANSAC::compareMatches(const Image& img1, const Image& img2, const vector<pair<int, int>>& indexPairs,
+                double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+{
+    H.setIdentity();
+    inLiers = 0;
+    MedianError = -1.0;
+    matches.clear();
+    match_indices.clear();
+    matches_count = 0;
+
+    const auto& d1 = img1.getImageData();
+    const auto& d2 = img2.getImageData();
+    matches.reserve(indexPairs.size());
+    match_indices.reserve(indexPairs.size());
+
+    for (const auto& [qi, ti] : indexPairs) {
+        if (qi < 0 || ti < 0 || static_cast<size_t>(qi) >= d1.size() || static_cast<size_t>(ti) >= d2.size()) {
+            return false;
+        }
+        // save matches and their indices for later use in RANSAC
+        matches.emplace_back(d1[qi].coords, d2[ti].coords);
+        match_indices.emplace_back(qi, ti);
+    }
+
+    matches_count = matches.size();
+    return estimateHomography(tau, Tmax, p, adaptive, gen, H, inLiers, MedianError);
+}
+
+bool RANSAC::estimateHomography(double tau, int Tmax, double p, bool adaptive, std::mt19937& gen, Eigen::Matrix3d& H, int& inLiers, double& MedianError)
+{
+    H.setIdentity();
+    inLiers = 0;
+    MedianError = -1.0;
+
     if (getMatchCount() < 4) {
         return false;
     }
