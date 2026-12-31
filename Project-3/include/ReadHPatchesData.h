@@ -21,6 +21,6 @@ std::filesystem::path ResolveImagePath(const std::string& imageId, const std::st
 bool SaveSiftCache(const std::string& cachePath, const Image& img);
 bool LoadSiftCache(const std::string& cachePath, Image& img);
 bool EnsureSiftLoaded(Image& img, const std::string& hpFile, const std::string& mirFile,const std::string& siftCacheDir = "",
-                             bool forceRecompute = false);
+                             bool forceRecompute = false, int maxFeatures = 500);
 
 #endif
