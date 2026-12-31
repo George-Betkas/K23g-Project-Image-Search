@@ -22,10 +22,14 @@ fs::path ResolveImagePath(const string& imageId, const string& hpFile, const str
 }
 // check if we loaded sift data and respond appropriately
 bool EnsureSiftLoaded(Image& img, const string& hpFile, const string& mirFile,
-                      const string& siftCacheDir, bool forceRecompute)
+                      const string& siftCacheDir, bool forceRecompute, int maxFeatures)
 {
+    fs::path imgPath = ResolveImagePath(img.getImageId(), hpFile, mirFile);
     // if image data is not empty and we dont need to recompute, then we have loaded the sift
     if (!forceRecompute && !img.getImageData().empty()) {
+        if (img.getImagePath().empty()){
+            img.setImagePath(imgPath.string());
+        }
         return true;
     }
     string cacheFile;
@@ -37,12 +41,14 @@ bool EnsureSiftLoaded(Image& img, const string& hpFile, const string& mirFile,
         cacheFile = (fs::path(siftCacheDir) / (safeId + ".bin")).string();
         // if we dont need to recompute, cache file exists then load and return with success
         if (!forceRecompute && fs::exists(cacheFile) && LoadSiftCache(cacheFile, img)) {
+            if (img.getImagePath().empty()){
+                img.setImagePath(imgPath.string());
+            }
             return true;
         }
     }
     // get image path and find the image data
-    fs::path imgPath = ResolveImagePath(img.getImageId(), hpFile, mirFile);
-    img.findSIFTdata(imgPath.string());
+    img.findSIFTdata(imgPath.string(), maxFeatures);
     // check if we need to save the image data to the image object
     if (!img.getImageData().empty() && !cacheFile.empty()) {
         SaveSiftCache(cacheFile, img);
@@ -94,7 +100,7 @@ vector<vector<double>> GetHPatchesTrainingDescriptors(const string& root, int S,
             Image img(imageId, "hpatches", "train");
             
             // make sure sift data from hpatches is saved in the image else if it failed continue to the next one
-            if (!EnsureSiftLoaded(img, root, "", siftCacheDir, forceRecompute))
+            if (!EnsureSiftLoaded(img, root, "", siftCacheDir, forceRecompute, S))
             {
                 continue;
             }
@@ -215,7 +221,7 @@ bool LoadBoVWCacheTxt(const string& cachePath, vector<Image>& queries, vector<Im
 }
 
 namespace {
-constexpr uint32_t SIFT_CACHE_MAGIC = 0x53465432; // "SFT2"
+constexpr uint32_t SIFT_CACHE_MAGIC = 0x53465433; // "SFT3" (RootSIFT + scale/angle)
 }
 
 //Saves SIFT data in uint8 if possible to achieve lowest space capacity
@@ -274,7 +280,8 @@ bool SaveSiftCache(const string& cachePath, const Image& img)
         } else {
             out.write(reinterpret_cast<const char*>(point.coords.data()), 2 * sizeof(double));
         }
-
+        double sa[2] = { point.scale, point.angle };
+        out.write(reinterpret_cast<const char*>(sa), sizeof(sa));
         if (descType == 0) {
             for (int d = 0; d < 128; ++d) u8Buf[d] = static_cast<uint8_t>(point.descriptors[d]);
             out.write(reinterpret_cast<const char*>(u8Buf), sizeof(u8Buf));
@@ -335,7 +342,10 @@ bool LoadSiftCache(const string& cachePath, Image& img)
                 return false;
             }
         }
-
+        double sa[2];
+        if (!in.read(reinterpret_cast<char*>(sa), sizeof(sa))) return false;
+        point.scale = sa[0];
+        point.angle = sa[1];
         point.descriptors.resize(128);
         if (descType == 0) {
             if (!in.read(reinterpret_cast<char*>(u8Buf), sizeof(u8Buf))) return false;
