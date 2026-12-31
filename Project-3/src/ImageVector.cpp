@@ -1,4 +1,6 @@
 #include "../include/ImageVector.h"
+#include <algorithm>
+#include <cmath>
 
 using namespace std;
 
@@ -17,6 +19,11 @@ Image::Image(string id, string ds, string k) : image_id(id)
 string Image::getImageId() const
 {
     return image_id;
+}
+
+string Image::getImagePath() const
+{
+    return image_path;
 }
 
 void Image::setImageVector(const vector<double> vec)
@@ -44,6 +51,10 @@ void Image::setImageData(const std::vector<SiftData>& data)
     image_data = data;
 }
 
+void Image::setImagePath(const string& path)
+{
+    image_path = path;
+}
 
 vector<double> Image::getImageVector() const
 {
@@ -114,6 +125,16 @@ void Image::CreateImageVector(const vector<vector<double>>& centroids)
     {
         histogram[i] /= totalDesc;
     }
+    double l2Norm = 0.0;
+    for (double v : histogram){
+        l2Norm += v * v;
+    }
+    l2Norm = sqrt(l2Norm);
+    if (l2Norm > 0.0) {
+        for (double& v : histogram){
+             v /= l2Norm;
+        }
+    }
     // assign it to the image vector
     image_vector = histogram;
 }
@@ -126,12 +147,13 @@ int Image::getHeight() const{
     return height;
 }
 
-void Image::findSIFTdata(const string& imgPath)
+void Image::findSIFTdata(const string& imgPath, int maxFeatures)
 {
     image_data.clear();
     // keep width and height of the image
     width = 0;
     height = 0;
+    image_path.clear();
     Mat img = imread(imgPath, IMREAD_GRAYSCALE);
     // check if we read image sucessfully
     if (img.empty()) {
@@ -139,7 +161,8 @@ void Image::findSIFTdata(const string& imgPath)
     }
     width = img.cols;
     height = img.rows;
-    static Ptr<SIFT> sift = SIFT::create();
+    image_path = imgPath;
+    Ptr<SIFT> sift = SIFT::create(maxFeatures);
 
     vector<KeyPoint> imgKeypoints;
 
@@ -150,18 +173,37 @@ void Image::findSIFTdata(const string& imgPath)
     if (imgDesc.empty()) {
         return;
     }
-    image_data.reserve(imgKeypoints.size());
-    for(int i =0; i< imgDesc.rows; i++)
-    {
+    // Filter out zero-norm descriptors and cache their L1 norms
+     vector<pair<int, double>> valid;
+     for (int i = 0; i < imgDesc.rows; i++){
+        double l1 = 0.0;
+        for (int j = 0; j < imgDesc.cols; j++){
+            l1 += max(0.0, static_cast<double>(imgDesc.at<float>(i, j)));
+        }
+        if (l1 > 1e-12){ 
+            valid.push_back({i, l1});
+        }
+     }
+     if (maxFeatures > 0 && static_cast<int>(valid.size()) > maxFeatures) {
+        valid.resize(maxFeatures);
+    }
+
+     image_data.reserve(valid.size());
+     for (const auto& [i, l1] : valid)
+     {
         SiftData data;
         // make coordinates double type with casting
         data.coords.x() = static_cast<double>(imgKeypoints[i].pt.x);
         data.coords.y() = static_cast<double>(imgKeypoints[i].pt.y);
+        data.scale = static_cast<double>(imgKeypoints[i].size);
+        data.angle = (imgKeypoints[i].angle >= 0.0f) ? static_cast<double>(imgKeypoints[i].angle) * (CV_PI / 180.0) : 0.0; // convert angle to radians, set to 0 if negative
         // allocate memory space for the descriptors
         data.descriptors.reserve(imgDesc.cols);
+        // compute RootSIFT descriptors
         for(int j=0; j<imgDesc.cols; j++)
         {
-            data.descriptors.push_back(static_cast<double>(imgDesc.at<float>(i,j)));
+            double v = max(0.0, static_cast<double>(imgDesc.at<float>(i, j)));
+            data.descriptors.push_back(sqrt(v / l1));
         }
 
         image_data.push_back(data);

@@ -24,12 +24,15 @@ struct SearchResult {
 
 struct SiftData{
     Eigen::Vector2d coords;
+    double scale = 0.0;
+    double angle = 0.0; // radians
     std::vector<double> descriptors;
 };
 
 // Class representing an image with its ID and vector representation
 class Image {
 private:
+    std::string image_path;
     std::string image_id;
     std::vector<double> image_vector;
     int width = 0;
@@ -54,6 +57,7 @@ public:
     void CreateImageVector(const std::vector<std::vector<double>>& centroids);
   
     //Setter 
+    void setImagePath(const std::string& path);
     void setImageVector(const std::vector<double> vec);
     void setImageKind(const std::string& newKind);
     void setHeight(int h);
@@ -61,12 +65,11 @@ public:
     void setImageData(const std::vector<SiftData>& data);
 
 
-
-
-    void findSIFTdata(const std::string& imgPath);
+    void findSIFTdata(const std::string& imgPath, int maxFeatures = 500);
 
     //Getters
     std::string getImageId() const;
+    std::string getImagePath() const;
     std::vector<double> getImageVector() const;
     std::string getDataset() const;
     std::string getKind() const;
